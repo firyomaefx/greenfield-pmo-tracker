@@ -1,6 +1,6 @@
 # Greenfield Factory Project Tracker
 
-New factories, project progress and open jobs in **Kulim, Batu Kawan and Bayan Lepas**, Malaysia.
+New factories and project progress in **Kulim, Batu Kawan and Bayan Lepas**, and open jobs across **northern Malaysia**.
 The tracker is free to use. It updates itself once per day.
 
 ### [Open the live tracker → greenfield.duitpoket.fun](https://greenfield.duitpoket.fun)
@@ -41,7 +41,7 @@ flowchart LR
     F --> G["Public page"]
 ```
 
-1. The run reads four news feeds and the career pages of twelve employers.
+1. The run reads four news feeds and the career pages of 21 employers.
 2. An AI model reads each relevant article and returns facts.
 3. Code rejects a fact if the article does not support it.
 4. The run saves the new data, and the page shows it.

@@ -13,7 +13,7 @@ import {
 } from "./pipeline.ts";
 import { publishSnapshot } from "./snapshot.ts";
 import { EMPLOYERS, REFUSED } from "./sources/jobs.ts";
-import type { Employer } from "./sources/jobs.ts";
+import type { Employer, System } from "./sources/jobs.ts";
 import { NEWS_SOURCES } from "./sources/news.ts";
 
 /**
@@ -30,6 +30,8 @@ export type DailyParams = {
 	counts?: { updates: number; projects: number };
 	/** Position in the employer list. Each run reads a few employers, because of the request limit. */
 	from?: number;
+	/** Systems that refused automated reading today. Their other sites are left alone. */
+	refused?: Array<System>;
 };
 
 const EMPLOYERS_PER_RUN = 3;
@@ -63,22 +65,22 @@ export class DailyUpdate extends WorkflowEntrypoint<Env, DailyParams | string | 
 			// Each day starts with another employer, so all get their turn if the reading stops early.
 			const turn = Math.floor(Date.parse(today) / 86_400_000) % EMPLOYERS.length;
 			const order = [...EMPLOYERS.slice(turn), ...EMPLOYERS.slice(0, turn)];
-			for (const [index, employer] of order.slice(from, to).entries()) {
-				if (await this.#employer(step, employer, now, today)) {
-					continue;
+			const refused = [...(params.refused ?? [])];
+			for (const employer of order.slice(from, to)) {
+				if (refused.includes(employer.system)) {
+					await step.do(`log ${employer.name} not read`, () =>
+						logSource(db, employer.name, "jobs", today, {
+							error: "Not read: a site of the same system refused",
+						}),
+					);
+				} else if (!(await this.#employer(step, employer, now, today))) {
+					refused.push(employer.system);
 				}
-				const rest = order.slice(from + index + 1);
-				await step.do("log employers not read", async () => {
-					for (const { name } of rest) {
-						await logSource(db, name, "jobs", today, { error: "Not read: a career site refused" });
-					}
-				});
-				return this.#finish(step, runKey, params.counts);
 			}
 			if (to >= order.length) {
 				return this.#finish(step, runKey, params.counts);
 			}
-			await this.#next(step, { ...params, from: to, runKey }, now);
+			await this.#next(step, { ...params, from: to, runKey, refused }, now);
 			return "jobs read";
 		}
 

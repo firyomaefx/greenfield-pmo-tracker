@@ -38,6 +38,31 @@ const ZONE_PATTERNS: Array<[RegExp, Zone]> = [
 export const OTHER_PENANG_SITES =
 	/\b(Perai|Prai|Juru|Bukit Minyak|Bukit Mertajam|Simpang Ampat|Seberang Jaya|Butterworth|Kepala Batas|Nibong Tebal)\b/i;
 
+/** Areas that only jobs use, because projects have the three tracked zones. */
+export type JobZone = Zone | "Other Penang" | "Kedah and Perlis" | "Perak";
+
+// The first match wins, so an exact site comes before its state. 09000, 09700 and 11900 are postcodes.
+const JOB_ZONE_PATTERNS: Array<[RegExp, JobZone]> = [
+	...ZONE_PATTERNS,
+	[/\bKarangan\b|\b09000\b|\b09700\b/i, "Kulim"],
+	[/\b11900\b/, "Bayan Lepas"],
+	[
+		/\b(Perai|Prai|Juru|Bukit Minyak|Bukit Mertajam|Simpang Ampat|Seberang (?:Jaya|Perai)|Butterworth|Kepala Batas|Nibong Tebal|George\s?town|Bayan Baru|Gelugor|Jelutong)\b/i,
+		"Other Penang",
+	],
+	[
+		/\b(Kedah|Perlis|Sungai Petani|Alor Setar|Gurun|Bukit Kayu Hitam|Langkawi|Kangar|Padang Besar)\b/i,
+		"Kedah and Perlis",
+	],
+	[/\b(Perak|Ipoh|Taiping|Kamunting|Batu Gajah|Parit Buntar)\b/i, "Perak"],
+	[/\bPenang\b|\bPulau Pinang\b/i, "Penang"],
+];
+
+/** Area from the stated location only. Returns null when the job is outside northern Malaysia. */
+export function jobZone(location: string): JobZone | null {
+	return JOB_ZONE_PATTERNS.find(([pattern]) => pattern.test(location))?.[1] ?? null;
+}
+
 const PROJECT_WORDS =
 	/\b(groundbreaking|ground-breaking|breaks? ground|broke ground|new (?:\w+[\s-]){0,3}(?:plant|factory|facility|campus|site|centre|center|refinery|hub|office)|plant|factory|facility|facilities|inaugurat\w+|officially open\w*|grand opening|construction|expansion|expands?|manufacturing|production)\b/i;
 

@@ -202,6 +202,34 @@ describe("jobs", () => {
 		expect(await count("jobs")).toBe(3);
 	});
 
+	it("follows the pages of a SmartRecruiters site, and only its own links", async () => {
+		const site = EMPLOYERS.find((item) => item.system === "smartrecruiters");
+		if (!site) {
+			throw new Error("no employer");
+		}
+		const item = (id: number): string =>
+			`<li class="opening-job job"><a href="https://jobs.smartrecruiters.com/A/${id}-x"><h4 class="job-title">Buyer</h4><span class="spl-me-1">Bayan Lepas, Malaysia</span></a></li>`;
+		const more = (path: string): string =>
+			`<a data-more="${path}/api/more" href="?page=0&amp;department=7">`;
+		const read: Array<string> = [];
+		vi.stubGlobal("fetch", async (url: string) => {
+			read.push(url.replace(site.host, ""));
+			return new Response(
+				url.includes("/api/more")
+					? url.includes("page=0")
+						? item(1) + item(2)
+						: ""
+					: `<div class="js-openings">${item(1)}${more(`/${site.site}`)}${more("/Other")}</div>`,
+			);
+		});
+		await readEmployer(DB, site, now, today);
+		expect(await open()).toEqual(["1", "2"]);
+		expect(read.slice(1)).toEqual([
+			`/${site.site}/api/more?page=0&department=7`,
+			`/${site.site}/api/more?page=1&department=7`,
+		]);
+	});
+
 	it.each([
 		["the site refuses automated reading", () => new Response("check", { status: 429 })],
 		["the site is down", () => new Response("no", { status: 500 })],
