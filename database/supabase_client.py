@@ -7,9 +7,9 @@ import os
 from dotenv import load_dotenv
 from supabase import create_client, Client
 import uuid
-import random
+import secrets
 import string
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 load_dotenv()
 
@@ -22,10 +22,12 @@ anon_client: Client = None
 service_client: Client = None
 
 def get_anon_client() -> Client:
-    """Get public (anon) Supabase client for read operations."""
+    """Get public (anon) Supabase client for read operations.
+
+    The scraper pipeline has only the service key, so use that when no anon key is set."""
     global anon_client
     if anon_client is None:
-        anon_client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        anon_client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY or SUPABASE_SERVICE_KEY)
     return anon_client
 
 def get_service_client() -> Client:
@@ -67,7 +69,6 @@ def update_company(company_id: str, data: dict):
 def update_company_from_scrape(company_id: str, extracted: dict):
     """v1.1.0: Smart update — only overwrite with better/newer scraped data.
     Returns True if any field was updated."""
-    existing = get_company_by_name(None)  # placeholder, need full record
     client = get_service_client()
     resp = client.table("companies").select("*").eq("id", company_id).execute()
     rows = resp.data or []
@@ -77,7 +78,8 @@ def update_company_from_scrape(company_id: str, extracted: dict):
 
     updates = {}
     scraped_loc = extracted.get("extracted_location")
-    if scraped_loc and scraped_loc in ("Kulim", "Batu Kawan", "Bayan Lepas", "Penang"):
+    # "Penang" alone does not say which sub-zone, so it cannot verify a location.
+    if scraped_loc in ("Kulim", "Batu Kawan", "Bayan Lepas"):
         if existing.get("location") != scraped_loc and not existing.get("location_verified", True):
             updates["location"] = scraped_loc
             updates["location_verified"] = True
@@ -88,7 +90,8 @@ def update_company_from_scrape(company_id: str, extracted: dict):
         updates["investment"] = scraped_invest
 
     scraped_jobs = extracted.get("extracted_jobs")
-    if scraped_jobs and (not existing.get("jobs_estimate") or scraped_jobs > existing.get("jobs_estimate", 0)):
+    # Fill a gap only: a news story often gives the global headcount, not the site's.
+    if scraped_jobs and not existing.get("jobs_estimate"):
         updates["jobs_estimate"] = scraped_jobs
 
     scraped_news = extracted.get("title")
@@ -99,7 +102,6 @@ def update_company_from_scrape(company_id: str, extracted: dict):
     if not updates:
         return False
 
-    client = get_service_client()
     client.table("companies").update(updates).eq("id", company_id).execute()
     return True
 
@@ -137,6 +139,15 @@ def seed_milestones_for_company(company_id: str, milestones: list):
         m["company_id"] = company_id
         m["sort_order"] = i
         insert_milestone(m)
+
+def get_all_milestones() -> dict:
+    """Get the milestones of every company in one query, grouped by company_id."""
+    client = get_anon_client()
+    resp = client.table("milestones").select("*").order("sort_order").execute()
+    grouped = {}
+    for row in resp.data or []:
+        grouped.setdefault(row.get("company_id"), []).append(row)
+    return grouped
 
 # ==================== NEWS ====================
 
@@ -191,7 +202,8 @@ def insert_job(data: dict):
 def deactivate_old_jobs():
     """Mark jobs older than 30 days as inactive."""
     client = get_service_client()
-    client.table("jobs").update({"is_active": False}).lt("created_at", "now() - interval '30 days'").eq("is_active", True).execute()
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    client.table("jobs").update({"is_active": False}).lt("created_at", cutoff).eq("is_active", True).execute()
 
 # ==================== JOB ASSISTANT QUERIES (Phase 2 + v1.0.1 RPC) ====================
 
@@ -211,6 +223,10 @@ def get_jobs_preview():
             preview[name] = {"count": 0, "zone": row.get("company_location", "?")}
         preview[name]["count"] += 1
     return preview
+
+def get_all_active_jobs():
+    """Get all active jobs, in every zone."""
+    return _enrich_jobs(_rpc("get_public_jobs"))
 
 def get_jobs_by_zone(zone: str):
     """Get all active jobs in a zone with link verification status."""
@@ -234,7 +250,6 @@ def get_jobs_by_zone_and_category(zone: str, category: str):
 
 def _enrich_jobs(jobs: list) -> list:
     """Add verification status flag to each job."""
-    from datetime import datetime, timedelta, timezone
     now = datetime.now(timezone.utc)
     for job in jobs:
         verified_at = job.get("last_verified")
@@ -261,7 +276,7 @@ def update_job_verification(job_id: str):
 def generate_unlock_code(length: int = 8) -> str:
     """Generate a random unlock code."""
     chars = string.ascii_uppercase + string.digits
-    return ''.join(random.choices(chars, k=length))
+    return ''.join(secrets.choice(chars) for _ in range(length))
 
 def create_unlock_code(email: str = "", ko_fi_ref: str = "") -> str:
     """Create a new unlock code and store in DB."""
@@ -276,7 +291,8 @@ def create_unlock_code(email: str = "", ko_fi_ref: str = "") -> str:
     return code
 
 def verify_unlock_code(code: str) -> bool:
-    """v1.0.1: Verify via SECURITY DEFINER RPC (no service key needed)."""
+    """v1.0.1: Verify via SECURITY DEFINER RPC (no service key needed).
+    A code stays valid after its first use, so donors keep access after a page refresh."""
     rows = _rpc("verify_donation_code", {"code_input": code.upper().strip()})
     return len(rows) > 0 and rows[0].get("is_valid", False)
 

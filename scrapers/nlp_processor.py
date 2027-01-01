@@ -10,19 +10,35 @@ LOCATION_PATTERNS = [
     (r"\bBKIP\b", "Batu Kawan"),
     (r"\bValdor\b", "Batu Kawan"),
     (r"Bayan\s+Lepas", "Bayan Lepas"),
-    (r"Bayan\s+Lepas\s+FIZ", "Bayan Lepas"),
     (r"GBS\s+by\s+the\s+Sea", "Bayan Lepas"),
-    (r"\bPenang\b", "Bayan Lepas"),
+    # State only: the sub-zone is unknown, so do not guess one.
+    (r"\bPenang\b", "Penang"),
 ]
 
+# Company names keep their capital letters. Only the verbs ignore case.
+_NAME = r"([A-Z][\w&.\-]*(?:\s+[A-Z][\w&.\-]*){0,4})"
+_SITE = r"(?:plant|facility|factory|manufacturing|production)"
 NEW_COMPANY_PATTERNS = [
-    (r"(?:announces|announced|opens|inaugurates|breaks? ground)\s+(?:new\s+)?(?:plant|facility|factory|manufacturing|production)\s+(?:(?:in|at)\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,4})", "direct_announcement"),
-    (r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,4})\s+(?:breaks ground|groundbreaking|opens new|inaugurates|announces\s+(?:new\s+)?(?:plant|facility))", "company_first"),
-    (r"(?:investment\s+by|investment\s+from)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,4})", "investment_by"),
-    (r"(?:RM\s*[0-9,.]+(?:million|billion)\s+investment\s+(?:by|from))\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,4})", "investment_rm"),
+    (_NAME + r"\s+(?i:breaks\s+ground|groundbreaking|inaugurates"
+             r"|(?:opens|announces|announced|launches|to\s+build|to\s+open)\s+(?:an?\s+|its\s+)?(?:new\s+|first\s+|second\s+)?"
+     + _SITE + r")\b", "company_first"),
+    (r"(?i:investment\s+(?:by|from))\s+" + _NAME, "investment_by"),
 ]
 
-SKIP_NAMES = {"Mida", "Penang", "Malaysia", "Kedah", "Federal", "State", "The Edge", "The Star", "NST", "FMT", "Bernama", "Reuters"}
+# Words that show the match is a place, an official or a news source, not a company.
+SKIP_WORDS = {
+    "minister", "ministry", "government", "govt", "state", "federal", "council", "pm", "anwar",
+    "mida", "investpenang", "nst", "fmt", "bernama", "reuters",
+}
+SKIP_NAMES = {
+    "penang", "malaysia", "kedah", "kulim", "batu kawan", "bayan lepas", "the edge", "the star",
+    "china", "japan", "germany", "singapore", "taiwan", "korea", "south korea", "us", "usa", "europe",
+}
+
+_UNITS = {"m": "million", "mil": "million", "million": "million",
+          "b": "billion", "bn": "billion", "bil": "billion", "billion": "billion"}
+_CURRENCIES = {"RM": "RM", "MYR": "RM", "USD": "USD", "US$": "USD", "EUR": "EUR", "€": "EUR"}
+
 
 def extract_location(text: str) -> Optional[str]:
     for pattern, location in LOCATION_PATTERNS:
@@ -31,34 +47,24 @@ def extract_location(text: str) -> Optional[str]:
     return None
 
 def extract_company_name(text: str) -> Optional[str]:
+    """Find a company name in text. The text must keep its original capital letters."""
     for pattern, tag in NEW_COMPANY_PATTERNS:
-        match = re.search(pattern, text, re.IGNORECASE)
-        if match:
-            name = match.group(1).strip()
-            if len(name) > 3 and name not in SKIP_NAMES and not name.startswith("The "):
+        for match in re.finditer(pattern, text):
+            name = match.group(1).strip(" .-")
+            lowered = name.lower()
+            if (len(name) > 2 and lowered not in SKIP_NAMES and not lowered.startswith("the ")
+                    and not SKIP_WORDS & set(lowered.split())):
                 return name
     return None
 
 def extract_investment_amount(text: str) -> Optional[str]:
-    patterns = [
-        r"RM\s*([0-9,.]+)\s*(million|billion)",
-        r"RM([0-9,.]+)\s*([mM]|[bB])",
-        r"(?:EUR|USD)\s*([0-9,.]+)\s*(million|billion)",
-    ]
-    for pattern in patterns:
-        match = re.search(pattern, text)
-        if match:
-            amount = match.group(1)
-            unit = match.group(2).lower()
-            prefix = ""
-            if "RM" in pattern:
-                prefix = "RM "
-            elif "EUR" in pattern:
-                prefix = "EUR "
-            elif "USD" in pattern:
-                prefix = "USD "
-            return f"{prefix}{amount} {unit}"
-    return None
+    match = re.search(
+        r"(?<!\w)(RM|MYR|USD|US\$|EUR|€)\s*([0-9][0-9,.]*)\s*(million|billion|mil|bil|bn|m|b)\b",
+        text, re.IGNORECASE)
+    if not match:
+        return None
+    currency, amount, unit = match.groups()
+    return f"{_CURRENCIES[currency.upper()]} {amount} {_UNITS[unit.lower()]}"
 
 def extract_jobs_number(text: str) -> Optional[int]:
     patterns = [
@@ -71,14 +77,13 @@ def extract_jobs_number(text: str) -> Optional[int]:
         if match:
             try:
                 return int(match.group(1).replace(",", ""))
-            except:
+            except ValueError:
                 pass
     return None
 
 def classify_news_item(item: Dict) -> Dict:
-    text = item.get("raw_text", "")
-    text += " " + item.get("title", "")
-    text += " " + item.get("body", "")
+    # raw_text is lower case, so use it only when there is no title or body.
+    text = f"{item.get('title', '')}. {item.get('body', '')}".strip(". ") or item.get("raw_text", "")
 
     item["extracted_location"] = extract_location(text)
     item["extracted_company"] = extract_company_name(text)

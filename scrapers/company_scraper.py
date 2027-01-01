@@ -1,5 +1,6 @@
 """Direct company press release pages scraper."""
 from typing import List, Dict
+from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 from scrapers.base_scraper import BaseScraper
 
@@ -31,9 +32,8 @@ class CompanyScraper(BaseScraper):
 
                 title = title_el.get_text(strip=True) if title_el else ""
                 link = link_el.get("href", "") if link_el else ""
-                if link and link.startswith("/"):
-                    base = url.split("/en/")[0] if "/en/" in url else url.split(".com")[0] + ".com"
-                    link = f"{base}{link}"
+                if link:
+                    link = urljoin(url, link)
                 date_str = date_el.get_text(strip=True) if date_el else ""
 
                 if title and any(kw in title.lower() for kw in ["malaysia", "penang", "kulim", "batu kawan", "bayan lepas", "expansion", "new plant", "factory", "facility"]):

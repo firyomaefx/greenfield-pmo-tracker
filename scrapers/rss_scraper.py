@@ -37,7 +37,7 @@ class RSSScraper(BaseScraper):
                     link = entry.get("link", "")
                     published = entry.get("published", datetime.now().isoformat())
                     full_text = (title + " " + summary).lower()
-                    if any(kw.lower() in full_text for kw in LOCATION_KEYWORDS) or \
+                    if any(kw.lower() in full_text for kw in LOCATION_KEYWORDS) and \
                        any(kw.lower() in full_text for kw in TRIGGER_KEYWORDS):
                         results.append({
                             "source": source_name,
