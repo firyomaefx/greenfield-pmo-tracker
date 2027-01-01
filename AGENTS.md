@@ -4,7 +4,7 @@ Context and rules for AI coding tools (Claude, ChatGPT / Codex, Cursor, Copilot,
 
 ## What this project is
 
-A public website that tracks new factories, project progress and open jobs in Kulim, Batu Kawan and Bayan Lepas, Malaysia. It updates itself once per day.
+A public website that tracks new factories and project progress in Kulim, Batu Kawan and Bayan Lepas, and open jobs across northern Malaysia (Penang, Kedah, Perlis and Perak). It updates itself once per day.
 
 - Live site: https://greenfield.duitpoket.fun
 - Readers: job seekers and manufacturing professionals. Many use a phone.
@@ -44,7 +44,7 @@ npm run deploy      # PUBLISHES the live site: only when the owner asks
 Schedule 06:00 Malaysia (22:00 UTC)
   -> Workflow DailyUpdate (src/daily.ts)
        news part: 4 feeds -> AI reads new articles -> code verifies -> D1
-       jobs part: 12 employer career sites, 3 per run -> D1
+       jobs part: 21 employer career sites, 3 per run -> D1
   -> snapshot: one JSON document (src/snapshot.ts)
   -> GET /api/snapshot -> page (web/main.ts)
 ```
@@ -72,9 +72,10 @@ Schedule 06:00 Malaysia (22:00 UTC)
 1. The 20 original projects (`origin = 'core'`) never change. The daily run only adds `updates` rows and new projects with `origin = 'auto'`.
 2. AI output is never trusted alone. `verify()` must reject an answer if its quote, company, area or numbers are not in the article. Do not weaken it.
 3. The pipeline runs once per day. Do not add a public way to start it.
-4. If a career site refuses automated reading, stop. Do not go around blocks, CAPTCHAs or bot checks, and keep the pauses between requests.
-5. A failed source keeps its old data.
-6. Do not invent projects, jobs, numbers or dates.
+4. Read only pages that a site's robots.txt allows. If a career site refuses automated reading, leave all sites of its system alone for the day. Do not go around blocks, CAPTCHAs or bot checks, and keep the pauses between requests.
+5. A job gets an area only from its advert (place, postcode or site name). Never guess it from the employer.
+6. A failed source keeps its old data.
+7. Do not invent projects, jobs, numbers or dates.
 
 **Privacy**
 1. Survey answers and resumes are personal data. They go only to the D1 table `leads` and the private R2 bucket `greenfield-resumes`.
@@ -104,7 +105,7 @@ Schedule 06:00 Malaysia (22:00 UTC)
 ## Common tasks
 
 - **Add a news feed:** add it to `NEWS_SOURCES` in `src/sources/news.ts`.
-- **Add an employer:** add it to `EMPLOYERS` in `src/sources/jobs.ts`.
+- **Add an employer:** check its robots.txt, then add it to `EMPLOYERS` in `src/sources/jobs.ts`. The readers know Workday, SuccessFactors and SmartRecruiters sites.
 - **Hide a wrong AI entry:** see the SQL in [`cloudflare/README.md`](cloudflare/README.md).
 - **Release:** change `VERSION` and the version table in `README.md`, then run `gh release create vX.Y.Z`.
 

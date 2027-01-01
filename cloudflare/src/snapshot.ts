@@ -17,7 +17,7 @@ export async function publishSnapshot(db: D1Database, now: Date): Promise<void> 
 		// A job that no reading confirmed for seven days is not shown.
 		db
 			.prepare(
-				"SELECT employer, title, url, zone, category, posted_on AS postedOn, first_seen AS firstSeen FROM jobs WHERE open = 1 AND last_seen >= ? ORDER BY posted_on IS NULL, posted_on DESC, employer, title LIMIT 1200",
+				"SELECT employer, title, url, zone, category, posted_on AS postedOn, first_seen AS firstSeen FROM jobs WHERE open = 1 AND last_seen >= ? ORDER BY posted_on IS NULL, posted_on DESC, employer, title LIMIT 2500",
 			)
 			.bind(malaysiaDate(new Date(now.getTime() - 7 * 86_400_000))),
 		db.prepare(

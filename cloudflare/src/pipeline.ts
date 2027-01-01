@@ -258,8 +258,10 @@ async function saveJobs(
 		.run();
 }
 
-/** Read all openings of one employer. Close old ones only after every page was read. */
-/** Read all result pages of one employer. `eachPage` lets the Workflow make one step, with a pause, from each page. */
+/**
+ * Read all result pages of one employer, and close old openings only after every page was read.
+ * `eachPage` lets the Workflow make one step, with a pause, from each page.
+ */
 export async function readEmployer(
 	db: D1Database,
 	employer: Employer,
@@ -267,19 +269,21 @@ export async function readEmployer(
 	today: string,
 	eachPage: (
 		name: string,
-		read: () => Promise<{ found: number; more: boolean }>,
-	) => Promise<{ found: number; more: boolean }> = (_name, read) => read(),
+		read: () => Promise<{ found: number; next: Array<string> }>,
+	) => Promise<{ found: number; next: Array<string> }> = (_name, read) => read(),
 ): Promise<number> {
 	let found = 0;
 	for (const term of employer.terms) {
-		for (let page = 0, more = true; more; page++) {
-			const result = await eachPage(`${employer.name} ${term} page ${page + 1}`, async () => {
-				const { jobs, more: hasMore } = await fetchJobs(employer, term, page, now);
+		const cursors = [""];
+		for (let page = 1; cursors.length > 0; page++) {
+			const cursor = cursors.shift() ?? "";
+			const result = await eachPage(`${employer.name} ${term} page ${page}`, async () => {
+				const { jobs, next } = await fetchJobs(employer, term, cursor, now);
 				await saveJobs(db, employer.name, jobs, today);
-				return { found: jobs.length, more: hasMore };
+				return { found: jobs.length, next };
 			});
 			found += result.found;
-			more = result.more;
+			cursors.push(...result.next);
 		}
 	}
 	await db

@@ -4,13 +4,20 @@ import type { Extraction } from "../src/extract.ts";
 import {
 	isCandidate,
 	jobCategory,
+	jobZone,
 	malaysiaDate,
 	matchCompany,
 	shortName,
 	slugify,
 	zonesIn,
 } from "../src/match.ts";
-import { EMPLOYERS, jobZone, postedDate, toJob } from "../src/sources/jobs.ts";
+import {
+	EMPLOYERS,
+	parseSmartRecruiters,
+	parseSuccessFactors,
+	postedDate,
+	toJob,
+} from "../src/sources/jobs.ts";
 import { articleText, parseFeed } from "../src/sources/news.ts";
 
 describe("company and zone matching", () => {
@@ -84,7 +91,12 @@ describe("jobs", () => {
 		expect(jobZone("Kulim, Kedah, Malaysia")).toBe("Kulim");
 		expect(jobZone("Malaysia, Penang")).toBe("Penang");
 		expect(jobZone("Singapore")).toBeNull();
-		expect(jobZone("Penang, Malaysia - Juru")).toBeNull();
+		expect(jobZone("Penang, Malaysia - Juru")).toBe("Other Penang");
+		expect(jobZone("Karangan, Kedah")).toBe("Kulim");
+		expect(jobZone("Penang, MY, 11900")).toBe("Bayan Lepas");
+		expect(jobZone("Sungai Petani, Kedah")).toBe("Kedah and Perlis");
+		expect(jobZone("Ipoh, Malaysia")).toBe("Perak");
+		expect(jobZone("Shah Alam, Selangor")).toBeNull();
 		if (!medtronic) {
 			throw new Error("no employer");
 		}
@@ -111,6 +123,57 @@ describe("jobs", () => {
 				now,
 			),
 		).toBeNull();
+	});
+
+	const employer = (system: string): (typeof EMPLOYERS)[number] => {
+		const found = EMPLOYERS.find((item) => item.system === system);
+		if (!found) {
+			throw new Error("no employer");
+		}
+		return found;
+	};
+
+	it("reads SuccessFactors rows, and names a site only if the search proves it", () => {
+		const row = (place: string, id: number): string =>
+			`<tr class="data-row"><td><a class="jobTitle-link" href="/Acme/job/X-Buyer/${id}/">Buyer &amp; Planner</a>
+			<span class="jobLocation visible-phone"> <span class="jobLocation">
+			${place} </span></span><span class="jobDate">Dec 30, 2026 </span></td></tr>`;
+		const html = `Results <b>1 – 2</b> of <b>57</b>${row("Penang, MY", 11)}${row("Austin, TX, US", 12)}`;
+		const site = employer("successfactors");
+		const plain = parseSuccessFactors(html, site, null);
+		expect(plain.total).toBe(57);
+		expect(plain.jobs).toEqual([
+			{
+				extId: "11",
+				title: "Buyer & Planner",
+				url: `${site.host}/Acme/job/X-Buyer/11/`,
+				location: "Penang, MY",
+				zone: "Penang",
+				category: "Logistics",
+				postedOn: "2026-12-30",
+			},
+		]);
+		expect(parseSuccessFactors(html, site, "Batu Kawan").jobs).toMatchObject([
+			{ extId: "11", zone: "Batu Kawan" },
+		]);
+		// Without a match, the site shows other recent jobs.
+		const none = `There are currently no open positions matching "x".${row("Penang, MY", 11)}`;
+		expect(parseSuccessFactors(none, site, "Batu Kawan")).toEqual({ jobs: [], total: 0 });
+		expect(() => parseSuccessFactors("<html></html>", site, null)).toThrow();
+	});
+
+	it("reads SmartRecruiters jobs with the place in the job or in the heading", () => {
+		const item = (id: number, text: string): string =>
+			`<li class="opening-job job"><a href="https://jobs.smartrecruiters.com/Acme/${id}-buyer"><h4 class="details-title job-title">Buyer</h4><p><span class="spl-me-1">${text}</span></p></a></li>`;
+		const html = `<section data-qty="2"><h3 class="opening-title">Operations</h3>${item(1, "Bayan Lepas, Malaysia")}${item(2, "San Jose, CA")}</section>
+			<section data-qty="1"><h3 class="opening-title">Kulim, Malaysia</h3>${item(3, "Sales, Support")}</section>`;
+		expect(parseSmartRecruiters(html).map(({ extId, zone }) => [extId, zone])).toEqual([
+			["1", "Bayan Lepas"],
+			["3", "Kulim"],
+		]);
+		expect(parseSmartRecruiters(item(4, "Full-time"), "Perai, MY")).toMatchObject([
+			{ extId: "4", zone: "Other Penang" },
+		]);
 	});
 
 	it.each([

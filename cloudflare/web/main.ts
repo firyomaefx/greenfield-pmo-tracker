@@ -55,9 +55,21 @@ type Snapshot = {
 };
 
 const ZONES = ["Kulim", "Batu Kawan", "Bayan Lepas", "Penang"];
+/** Jobs cover all of northern Malaysia. The areas after the third appear only when they have jobs. */
+const JOB_ZONES = [...ZONES.slice(0, 3), "Other Penang", "Kedah and Perlis", "Perak", "Penang"];
 const ZONE_LABEL: Record<string, string> = { Penang: "Penang, site not stated" };
 const zoneLabel = (zone: string): string => ZONE_LABEL[zone] ?? zone;
 const JOBS_PER_PAGE = 8;
+/** Other northern places for the Google jobs search. */
+const MORE_PLACES = [
+	"Karangan",
+	"Perai",
+	"Sungai Petani",
+	"Alor Setar",
+	"Perlis",
+	"Taiping",
+	"Ipoh",
+];
 /** The Free view shows this many items in each list on the home page. */
 const FREE_ITEMS = 3;
 /**
@@ -65,7 +77,7 @@ const FREE_ITEMS = 3;
  * Their adverts state only "Penang", and some employers have more sites, so the page never gives these jobs a zone.
  */
 const EMPLOYERS_WITH_SITE: Record<string, Array<string>> = {
-	"Batu Kawan": ["Micron", "Dexcom"],
+	"Batu Kawan": ["Micron", "Dexcom", "Boston Scientific"],
 	"Bayan Lepas": ["Intel", "GlobalFoundries"],
 };
 /** The original tracker counts AIXTRON in its Kulim group, although its exact Penang site is not confirmed. */
@@ -129,7 +141,10 @@ const daysAgo = (date: string): number =>
 const isNew = (job: Job): boolean => job.postedOn !== null && daysAgo(job.postedOn) <= 7;
 function age(job: Job): string {
 	if (!job.postedOn) {
-		return "Posted more than 30 days ago";
+		// Workday gives no exact date after 30 days. Some other sites list no date.
+		return job.url.includes(".myworkdayjobs.com/")
+			? "Posted more than 30 days ago"
+			: "Date not listed";
 	}
 	const days = daysAgo(job.postedOn);
 	return days <= 0
@@ -206,7 +221,9 @@ function renderJobs(): void {
 		$("job-zones"),
 		[
 			{ value: "", label: "All areas", count: inAllZones.length },
-			...ZONES.map((zone) => ({
+			...JOB_ZONES.filter(
+				(zone, index) => index < 3 || data.jobs.some((job) => job.zone === zone),
+			).map((zone) => ({
 				value: zone,
 				label: zoneLabel(zone),
 				count: inAllZones.filter((job) => job.zone === zone).length,
@@ -345,8 +362,8 @@ function setupJobs(): void {
 		h(
 			"div",
 			{ class: "row" },
-			...ZONES.slice(0, 3).map((zone) =>
-				link(googleJobs(`factory jobs in ${zone}`), zone, "btn ghost small-btn"),
+			...[...ZONES.slice(0, 3), ...MORE_PLACES].map((place) =>
+				link(googleJobs(`factory jobs in ${place}`), place, "btn ghost small-btn"),
 			),
 		),
 	);
