@@ -20,3 +20,21 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest pyyaml
       - run: python -m pytest -q
+
+  tracker:
+    name: new tracker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
