@@ -1,4 +1,4 @@
-export {};
+import { isPremium, setupUnlock } from "./unlock.ts";
 
 type Project = {
 	id: number;
@@ -58,6 +58,8 @@ const ZONES = ["Kulim", "Batu Kawan", "Bayan Lepas", "Penang"];
 const ZONE_LABEL: Record<string, string> = { Penang: "Penang, site not stated" };
 const zoneLabel = (zone: string): string => ZONE_LABEL[zone] ?? zone;
 const JOBS_PER_PAGE = 8;
+/** The Free view shows this many items in each list on the home page. */
+const FREE_ITEMS = 3;
 /**
  * Employers with a confirmed site in a zone. Sources: MIDA and InvestPenang news pages, checked on 1 January 2027.
  * Their adverts state only "Penang", and some employers have more sites, so the page never gives these jobs a zone.
@@ -227,7 +229,7 @@ function renderJobs(): void {
 	$("job-list").replaceChildren(
 		...(jobs.length > 0
 			? jobs
-					.slice(0, jobState.shown)
+					.slice(0, isPremium() ? jobState.shown : JOBS_PER_PAGE)
 					.map((job) =>
 						h(
 							"li",
@@ -294,6 +296,10 @@ function renderJobs(): void {
 				]
 			: []),
 	);
+	$("job-limit").textContent =
+		jobs.length > JOBS_PER_PAGE
+			? `You see ${JOBS_PER_PAGE} of ${jobs.length} jobs. The full list and the download are in Premium.`
+			: "The full job list and the download are in Premium.";
 	const left = jobs.length - jobState.shown;
 	$("job-more").hidden = left <= 0;
 	$("job-more").textContent = `Show more jobs (${left} left)`;
@@ -352,15 +358,18 @@ const projectOf = (id: number): Project | undefined =>
 	data.projects.find((project) => project.id === id);
 const updatesOf = (id: number): Array<Update> =>
 	data.updates.filter((update) => update.projectId === id);
-const projectLink = (project: Project): HTMLElement =>
-	h(
-		"a",
-		{ class: "project-link", href: `?p=${project.slug}`, "data-project": project.slug },
-		project.name,
-	);
+const projectLink = (project: Project, text = project.name): HTMLElement =>
+	h("a", { class: "project-link", href: `?p=${project.slug}`, "data-project": project.slug }, text);
 
 function updateItem(update: Update, withProject = true): HTMLElement {
 	const project = projectOf(update.projectId);
+	if (!isPremium()) {
+		return h(
+			"article",
+			{ class: "update" },
+			h("h3", {}, project ? projectLink(project, update.headline) : update.headline),
+		);
+	}
 	return h(
 		"article",
 		{ class: "update" },
@@ -412,10 +421,15 @@ function filteredProjects(ignoreZone = false): Array<Project> {
 				[
 					project.name,
 					project.sector,
-					project.status,
 					project.phase,
-					project.news,
-					...updatesOf(project.id).map((update) => update.headline),
+					// A Free search must not match text that the Free view hides.
+					...(isPremium()
+						? [
+								project.status,
+								project.news,
+								...updatesOf(project.id).map((update) => update.headline),
+							]
+						: []),
 				]
 					.join(" ")
 					.toLowerCase()
@@ -444,8 +458,15 @@ const facts = (project: Project): HTMLElement =>
 		{ class: "facts-grid" },
 		fact("Sector", project.sector),
 		fact("Phase", project.phase),
-		fact("Investment", project.investment),
-		fact("Est. jobs", project.jobs),
+		isPremium() && fact("Investment", project.investment),
+		isPremium() && fact("Est. jobs", project.jobs),
+	);
+
+const unlockButton = (): HTMLElement =>
+	h(
+		"button",
+		{ type: "button", class: "btn ghost small-btn", "data-unlock": true },
+		"Unlock Premium",
 	);
 
 function projectCard(project: Project): HTMLElement {
@@ -455,14 +476,16 @@ function projectCard(project: Project): HTMLElement {
 		{ class: "card", "data-zone": project.location },
 		h("div", { class: "tags" }, zoneTag(project.location), project.origin === "auto" && autoTag()),
 		h("h2", {}, projectLink(project)),
-		h("p", { class: "status" }, project.status),
+		isPremium() && h("p", { class: "status" }, project.status),
 		facts(project),
-		h(
-			"p",
-			{ class: "card-news" },
-			h("strong", {}, latest ? `${showDate(latest.date)}: ` : "News: "),
-			latest?.headline ?? project.news ?? "",
-		),
+		isPremium()
+			? h(
+					"p",
+					{ class: "card-news" },
+					h("strong", {}, latest ? `${showDate(latest.date)}: ` : "News: "),
+					latest?.headline ?? project.news ?? "",
+				)
+			: unlockButton(),
 	);
 }
 
@@ -485,6 +508,9 @@ function renderProjects(): void {
 			renderProjects();
 		},
 	);
+	$<HTMLInputElement>("project-search").placeholder = isPremium()
+		? "Company, sector or news"
+		: "Company or sector";
 	$("project-count").textContent = `${projects.length} of ${data.projects.length} projects`;
 	$("project-list").replaceChildren(
 		...(projects.length > 0
@@ -495,7 +521,7 @@ function renderProjects(): void {
 
 function milestoneTable(project: Project): HTMLElement | null {
 	const rows = data.milestones.filter((milestone) => milestone.projectId === project.id);
-	if (rows.length === 0) {
+	if (rows.length === 0 || !isPremium()) {
 		return null;
 	}
 	return h(
@@ -552,10 +578,11 @@ function showProject(slug: string): void {
 	if (!project) {
 		return toast("This project is not in the tracker.");
 	}
-	const updates = updatesOf(project.id);
-	const jobs = data.jobs.filter((job) =>
-		project.name.toLowerCase().startsWith(job.employer.toLowerCase()),
-	);
+	const premium = isPremium();
+	const updates = premium ? updatesOf(project.id) : [];
+	const jobs = premium
+		? data.jobs.filter((job) => project.name.toLowerCase().startsWith(job.employer.toLowerCase()))
+		: [];
 	const share = `${location.origin}/?p=${project.slug}`;
 	$("detail-body").replaceChildren(
 		h(
@@ -577,9 +604,16 @@ function showProject(slug: string): void {
 				),
 			),
 			h("h2", { id: "detail-h" }, project.name),
-			h("p", { class: "status" }, project.status),
+			premium && h("p", { class: "status" }, project.status),
 			facts(project),
-			project.news && h("p", { class: "original" }, project.news),
+			!premium &&
+				h(
+					"div",
+					{ class: "lock" },
+					h("p", {}, "Investment, jobs, milestones, news and sources are in Premium."),
+					h("button", { type: "button", class: "btn", "data-unlock": true }, "Unlock Premium"),
+				),
+			premium && project.news && h("p", { class: "original" }, project.news),
 			project.origin === "core" && !project.verified
 				? h("p", { class: "small muted" }, "The exact site is not confirmed.")
 				: null,
@@ -587,7 +621,7 @@ function showProject(slug: string): void {
 				? h(
 						"p",
 						{ class: "small muted" },
-						`Found by the daily AI search on ${showDate(project.detectedOn)}. Check the source before you use it.`,
+						`Found by the daily AI search on ${showDate(project.detectedOn)}.${premium ? " Check the source before you use it." : ""}`,
 					)
 				: null,
 			milestoneTable(project),
@@ -622,11 +656,6 @@ function showProject(slug: string): void {
 				"div",
 				{ class: "row" },
 				h("button", { type: "button", class: "btn", click: () => void copy(share) }, "Copy link"),
-				link(
-					`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(share)}`,
-					"Share on LinkedIn",
-					"btn ghost",
-				),
 				link(
 					googleJobs(`${project.name} jobs ${project.location}`),
 					"Search jobs on Google",
@@ -726,13 +755,25 @@ function renderHome(): void {
 	const progress = found.filter((update) => projectOf(update.projectId)?.origin === "core");
 	$("home-updates").replaceChildren(
 		...(progress.length > 0 ? progress : data.updates.filter((update) => update.origin === "core"))
-			.slice(0, 4)
+			.slice(0, isPremium() ? 4 : FREE_ITEMS)
 			.map((update) => updateItem(update)),
 	);
 	const fresh = found.filter((update) => projectOf(update.projectId)?.origin === "auto");
 	$("home-new").replaceChildren(
 		...(fresh.length > 0
-			? fresh.slice(0, 4).map((update) => updateItem(update))
+			? isPremium()
+				? fresh.slice(0, 4).map((update) => updateItem(update))
+				: [...new Set(fresh.map((update) => projectOf(update.projectId)))]
+						.filter((project) => project !== undefined)
+						.slice(0, FREE_ITEMS)
+						.map((project) =>
+							h(
+								"article",
+								{ class: "update" },
+								h("h3", {}, projectLink(project)),
+								h("div", { class: "tags" }, zoneTag(project.location)),
+							),
+						)
 			: [h("p", { class: "empty" }, "No new projects yet. The tracker searches every morning.")]),
 	);
 	$("update-list").replaceChildren(...data.updates.map((update) => updateItem(update)));
@@ -831,9 +872,9 @@ function setupPrint(): void {
 						{},
 						`${project.name} (${zoneLabel(project.location)})${project.origin === "auto" ? ", auto-detected" : ""}`,
 					),
-					h("p", {}, project.status),
+					isPremium() && h("p", {}, project.status),
 					facts(project),
-					h("p", {}, project.news ?? ""),
+					isPremium() && h("p", {}, project.news ?? ""),
 					milestoneTable(project),
 				),
 			),
@@ -923,6 +964,15 @@ try {
 	setupJobs();
 	setupProjects();
 	setupNavigation();
+	setupUnlock(() => {
+		renderHome();
+		renderJobs();
+		renderProjects();
+		const slug = new URLSearchParams(location.search).get("p");
+		if (slug && dialog.open) {
+			showProject(slug);
+		}
+	});
 } catch (error) {
 	console.error(error);
 	$("fresh").textContent = "The data did not load. Check your connection, then reload the page.";
