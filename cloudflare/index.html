@@ -6,7 +6,7 @@
 		<title>Greenfield Factory Project Tracker | Kulim, Batu Kawan, Bayan Lepas</title>
 		<meta
 			name="description"
-			content="New factories, project progress and open jobs in Kulim, Batu Kawan and Bayan Lepas, Malaysia. Free, and updated every day."
+			content="New factories, project progress and open jobs in Kulim, Batu Kawan and Bayan Lepas, Malaysia. Free to browse, and updated every day."
 		/>
 		<meta name="author" content="Mohamad Firdaus Daud" />
 		<link rel="canonical" href="https://greenfield.duitpoket.fun/" />
@@ -14,7 +14,7 @@
 		<meta property="og:title" content="Greenfield Factory Project Tracker" />
 		<meta
 			property="og:description"
-			content="New factories, project progress and open jobs in Kulim, Batu Kawan and Bayan Lepas, Malaysia. Free, and updated every day."
+			content="New factories, project progress and open jobs in Kulim, Batu Kawan and Bayan Lepas, Malaysia. Free to browse, and updated every day."
 		/>
 		<meta property="og:url" content="https://greenfield.duitpoket.fun/" />
 		<meta property="og:image" content="https://greenfield.duitpoket.fun/preview.png" />
@@ -74,10 +74,7 @@
 						</p>
 						<p class="by">
 							Prepared by
-							<a
-								href="https://www.linkedin.com/in/mohamad-firdaus-daud-55200264/"
-								target="_blank"
-								rel="noopener"
+							<a href="https://www.linkedin.com/in/firdausdaud-mfg" target="_blank" rel="noopener"
 								>Mohamad Firdaus Daud</a
 							>
 						</p>
@@ -116,8 +113,15 @@
 						<div id="job-nearby" class="nearby"></div>
 						<ul id="job-list" class="jobs"></ul>
 						<div class="row">
-							<button id="job-more" class="btn" type="button" hidden>Show more jobs</button
-							><button id="job-csv" class="btn ghost" type="button">Download jobs (CSV)</button>
+							<button id="job-more" class="btn" type="button" data-premium hidden>
+								Show more jobs</button
+							><button id="job-csv" class="btn ghost" type="button" data-premium>
+								Download jobs (CSV)
+							</button>
+						</div>
+						<div class="lock" data-free>
+							<p id="job-limit"></p>
+							<button class="btn" type="button" data-unlock>Unlock Premium</button>
 						</div>
 						<div id="google-jobs" class="more-jobs"></div>
 					</section>
@@ -128,6 +132,9 @@
 								<a href="#updates">All updates</a>
 							</div>
 							<div id="home-updates" class="feed"></div>
+							<div class="row" data-free>
+								<button class="btn ghost" type="button" data-unlock>Unlock Premium</button>
+							</div>
 						</section>
 						<section aria-labelledby="new-h">
 							<div class="head">
@@ -135,6 +142,9 @@
 								<a href="#projects" id="see-auto">See all</a>
 							</div>
 							<div id="home-new" class="feed"></div>
+							<div class="row" data-free>
+								<button class="btn ghost" type="button" data-unlock>Unlock Premium</button>
+							</div>
 						</section>
 					</div>
 					<section aria-labelledby="totals-h">
@@ -184,10 +194,17 @@
 							</select></label
 						>
 					</div>
+					<div class="lock" data-free>
+						<p>Investment, jobs, milestones, news, sources and downloads are in Premium.</p>
+						<button class="btn" type="button" data-unlock>Unlock Premium</button>
+					</div>
 					<div id="project-list" class="cards"></div>
 					<div class="row">
-						<button id="project-csv" class="btn ghost" type="button">Download projects (CSV)</button
-						><button class="btn ghost" type="button" data-print>Print / Save PDF</button>
+						<button id="project-csv" class="btn ghost" type="button" data-premium>
+							Download projects (CSV)</button
+						><button class="btn ghost" type="button" data-print data-premium>
+							Print / Save PDF
+						</button>
 					</div>
 				</div>
 			</section>
@@ -198,6 +215,10 @@
 						<h1>Latest updates</h1>
 						<a href="#projects">Go to projects</a>
 					</div>
+					<div class="lock" data-free>
+						<p>Full text and sources are in Premium.</p>
+						<button class="btn" type="button" data-unlock>Unlock Premium</button>
+					</div>
 					<div id="update-list" class="feed"></div>
 				</div>
 			</section>
@@ -206,147 +227,155 @@
 				<div class="wrap stack">
 					<div class="head">
 						<h1>Risks and actions</h1>
-						<button class="btn ghost" type="button" data-print>Print / Save PDF</button>
+						<button class="btn ghost" type="button" data-print data-premium>
+							Print / Save PDF
+						</button>
 					</div>
-					<section aria-labelledby="risk-h">
-						<h2 id="risk-h">Risk register</h2>
-						<div class="table-wrap" role="region" aria-labelledby="risk-h" tabindex="0">
-							<table class="risk">
-								<thead>
-									<tr>
-										<th scope="col">Risk ID</th>
-										<th scope="col">Description</th>
-										<th scope="col">Impact</th>
-										<th scope="col">Mitigation</th>
-										<th scope="col">Owner</th>
-									</tr>
-								</thead>
-								<tbody>
-									<tr>
-										<th scope="row">R001</th>
-										<td data-label="Description">Supply chain delays</td>
-										<td data-label="Impact"><span class="impact high">High</span></td>
-										<td data-label="Mitigation">Dual sourcing strategy</td>
-										<td data-label="Owner">Project Lead</td>
-									</tr>
-									<tr>
-										<th scope="row">R002</th>
-										<td data-label="Description">Regulatory changes</td>
-										<td data-label="Impact"><span class="impact medium">Medium</span></td>
-										<td data-label="Mitigation">Government liaison</td>
-										<td data-label="Owner">Compliance Officer</td>
-									</tr>
-									<tr>
-										<th scope="row">R003</th>
-										<td data-label="Description">Labor shortage</td>
-										<td data-label="Impact"><span class="impact high">High</span></td>
-										<td data-label="Mitigation">Local training programs</td>
-										<td data-label="Owner">HR Manager</td>
-									</tr>
-									<tr>
-										<th scope="row">R004</th>
-										<td data-label="Description">Funding/CAPEX fluctuation</td>
-										<td data-label="Impact"><span class="impact high">High</span></td>
-										<td data-label="Mitigation">Phased investment approach</td>
-										<td data-label="Owner">Finance Controller</td>
-									</tr>
-									<tr>
-										<th scope="row">R005</th>
-										<td data-label="Description">Concurrent site works (KHTP/BKIP)</td>
-										<td data-label="Impact"><span class="impact high">High</span></td>
-										<td data-label="Mitigation">Traffic &amp; logistics coordination</td>
-										<td data-label="Owner">PMO Lead</td>
-									</tr>
-									<tr>
-										<th scope="row">R006</th>
-										<td data-label="Description">Currency/EUR-RM volatility</td>
-										<td data-label="Impact"><span class="impact medium">Medium</span></td>
-										<td data-label="Mitigation">FX hedging</td>
-										<td data-label="Owner">Finance Controller</td>
-									</tr>
-								</tbody>
-							</table>
-						</div>
-					</section>
-					<section aria-labelledby="action-h">
-						<div class="head">
-							<h2 id="action-h">Action items</h2>
-							<p id="action-count" class="muted" role="status"></p>
-						</div>
-						<ul id="actions" class="actions">
-							<li>
-								<label
-									><input type="checkbox" data-action="0" /><span
-										>Confirm final site boundaries for Novolyte Kulim</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="1" /><span
-										>Schedule AIXTRON pre-construction kickoff (H2 2026)</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="2" /><span
-										>Review UMediC detailed engineering plans</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="3" /><span
-										>Monitor Novolyte plant commissioning progress (Q3 2026)</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="4" /><span
-										>Track Hotayi, Benchmark, Chipbond milestones for Batu Kawan</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="5" /><span
-										>Monitor Medtronic Kulim hiring progress + site fit-out</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="6" /><span
-										>Track AMD Bayan Lepas staffing ramp to 1,200+</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="7" /><span
-										>Monitor Penang ATE Campus Q2 2026 launch</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="8" /><span
-										>Engage InvestPenang on AIXTRON site handover</span
-									></label
-								>
-							</li>
-							<li>
-								<label
-									><input type="checkbox" data-action="9" /><span
-										>Conduct stakeholder risk review (R001-R006)</span
-									></label
-								>
-							</li>
-						</ul>
-						<p class="muted small">Your ticks stay in this browser only.</p>
-					</section>
+					<div class="lock" data-free>
+						<p>The risk register and the action checklist are in Premium.</p>
+						<button class="btn" type="button" data-unlock>Unlock Premium</button>
+					</div>
+					<div class="stack" data-premium>
+						<section aria-labelledby="risk-h">
+							<h2 id="risk-h">Risk register</h2>
+							<div class="table-wrap" role="region" aria-labelledby="risk-h" tabindex="0">
+								<table class="risk">
+									<thead>
+										<tr>
+											<th scope="col">Risk ID</th>
+											<th scope="col">Description</th>
+											<th scope="col">Impact</th>
+											<th scope="col">Mitigation</th>
+											<th scope="col">Owner</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<th scope="row">R001</th>
+											<td data-label="Description">Supply chain delays</td>
+											<td data-label="Impact"><span class="impact high">High</span></td>
+											<td data-label="Mitigation">Dual sourcing strategy</td>
+											<td data-label="Owner">Project Lead</td>
+										</tr>
+										<tr>
+											<th scope="row">R002</th>
+											<td data-label="Description">Regulatory changes</td>
+											<td data-label="Impact"><span class="impact medium">Medium</span></td>
+											<td data-label="Mitigation">Government liaison</td>
+											<td data-label="Owner">Compliance Officer</td>
+										</tr>
+										<tr>
+											<th scope="row">R003</th>
+											<td data-label="Description">Labor shortage</td>
+											<td data-label="Impact"><span class="impact high">High</span></td>
+											<td data-label="Mitigation">Local training programs</td>
+											<td data-label="Owner">HR Manager</td>
+										</tr>
+										<tr>
+											<th scope="row">R004</th>
+											<td data-label="Description">Funding/CAPEX fluctuation</td>
+											<td data-label="Impact"><span class="impact high">High</span></td>
+											<td data-label="Mitigation">Phased investment approach</td>
+											<td data-label="Owner">Finance Controller</td>
+										</tr>
+										<tr>
+											<th scope="row">R005</th>
+											<td data-label="Description">Concurrent site works (KHTP/BKIP)</td>
+											<td data-label="Impact"><span class="impact high">High</span></td>
+											<td data-label="Mitigation">Traffic &amp; logistics coordination</td>
+											<td data-label="Owner">PMO Lead</td>
+										</tr>
+										<tr>
+											<th scope="row">R006</th>
+											<td data-label="Description">Currency/EUR-RM volatility</td>
+											<td data-label="Impact"><span class="impact medium">Medium</span></td>
+											<td data-label="Mitigation">FX hedging</td>
+											<td data-label="Owner">Finance Controller</td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+						</section>
+						<section aria-labelledby="action-h">
+							<div class="head">
+								<h2 id="action-h">Action items</h2>
+								<p id="action-count" class="muted" role="status"></p>
+							</div>
+							<ul id="actions" class="actions">
+								<li>
+									<label
+										><input type="checkbox" data-action="0" /><span
+											>Confirm final site boundaries for Novolyte Kulim</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="1" /><span
+											>Schedule AIXTRON pre-construction kickoff (H2 2026)</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="2" /><span
+											>Review UMediC detailed engineering plans</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="3" /><span
+											>Monitor Novolyte plant commissioning progress (Q3 2026)</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="4" /><span
+											>Track Hotayi, Benchmark, Chipbond milestones for Batu Kawan</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="5" /><span
+											>Monitor Medtronic Kulim hiring progress + site fit-out</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="6" /><span
+											>Track AMD Bayan Lepas staffing ramp to 1,200+</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="7" /><span
+											>Monitor Penang ATE Campus Q2 2026 launch</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="8" /><span
+											>Engage InvestPenang on AIXTRON site handover</span
+										></label
+									>
+								</li>
+								<li>
+									<label
+										><input type="checkbox" data-action="9" /><span
+											>Conduct stakeholder risk review (R001-R006)</span
+										></label
+									>
+								</li>
+							</ul>
+							<p class="muted small">Your ticks stay in this browser only.</p>
+						</section>
+					</div>
 				</div>
 			</section>
 		</main>
@@ -354,17 +383,11 @@
 		<footer class="foot">
 			<div class="wrap">
 				<div class="support">
-					<div>
-						<h2>Support this tracker</h2>
-						<p>Everything here is free. If it helps you, you can support the work.</p>
-					</div>
-					<a
-						class="btn"
-						href="https://ko-fi.com/greenfieldtrackerbypedot"
-						target="_blank"
-						rel="noopener"
-						>Support on Ko-fi</a
-					>
+					<p>
+						The tracker is free to browse. Premium is the full job list, project figures, and risk
+						register. Unlock it with a one-minute survey and a LinkedIn follow, or RM 0.99 per month
+						when paid checkout opens.
+					</p>
 				</div>
 				<p class="small">
 					<strong>About the data.</strong> The data comes from public news and employer career
@@ -375,10 +398,7 @@
 				<p id="sources" class="small"></p>
 				<p class="small">
 					Prepared by
-					<a
-						href="https://www.linkedin.com/in/mohamad-firdaus-daud-55200264/"
-						target="_blank"
-						rel="noopener"
+					<a href="https://www.linkedin.com/in/firdausdaud-mfg" target="_blank" rel="noopener"
 						>Mohamad Firdaus Daud</a
 					>
 				</p>
@@ -386,6 +406,115 @@
 		</footer>
 
 		<dialog id="detail" aria-labelledby="detail-h"><div id="detail-body"></div></dialog>
+		<dialog id="unlock" aria-labelledby="unlock-h">
+			<div class="detail">
+				<div class="detail-top">
+					<span class="tag">Premium</span>
+					<button type="button" class="icon-btn" aria-label="Close" data-close>✕</button>
+				</div>
+				<div id="unlock-offer" class="detail-part">
+					<h2 id="unlock-h">Unlock Premium</h2>
+					<p>
+						Full job list, project figures, full updates, downloads and risk register. RM 0 with
+						this survey, and it does not expire.
+					</p>
+					<div class="pay">
+						<button id="pay" class="btn ghost" type="button">
+							Skip the form — RM 0.99 / month
+						</button>
+						<p id="pay-note" class="small muted" role="status"></p>
+					</div>
+					<form id="lead-form" class="lead-form" novalidate>
+						<label class="field"
+							><span>Email</span
+							><input name="email" type="email" autocomplete="email" maxlength="254" required
+						/></label>
+						<div class="pair">
+							<label class="field"
+								><span>Experience</span
+								><select name="experience" required>
+									<option value="">Select</option>
+									<option>Junior</option>
+									<option>Senior</option>
+									<option>Manager</option>
+									<option>Leader / Director</option>
+								</select></label
+							>
+							<label class="field"
+								><span>Sector</span
+								><select id="lead-sector" name="sector" required>
+									<option value="">Select</option>
+									<option>Semiconductor</option>
+									<option>MedTech</option>
+									<option>Other</option>
+								</select></label
+							>
+						</div>
+						<label id="lead-other" class="field" hidden
+							><span>Your sector</span><input name="sectorOther" type="text" maxlength="80"
+						/></label>
+						<fieldset>
+							<legend>LinkedIn or resume, at least one</legend>
+							<label class="field"
+								><span>Your LinkedIn profile URL</span
+								><input
+									name="linkedin"
+									type="text"
+									inputmode="url"
+									autocomplete="url"
+									autocapitalize="none"
+									spellcheck="false"
+									maxlength="300"
+									placeholder="linkedin.com/in/your-name"
+							/></label>
+							<label class="field"
+								><span>Resume (PDF, DOC or DOCX, 5 MB at most)</span
+								><input name="resume" type="file" accept=".pdf,.doc,.docx"
+							/></label>
+						</fieldset>
+						<label class="field"
+							><span>Mobile number (optional)</span
+							><input name="phone" type="tel" autocomplete="tel" maxlength="30"
+						/></label>
+						<div class="follow">
+							<button id="follow" class="btn ghost" type="button">Open LinkedIn to follow</button>
+							<p id="follow-blocked" class="small" hidden>
+								The new tab was blocked. Open this link:
+								<a
+									id="follow-link"
+									href="https://www.linkedin.com/in/firdausdaud-mfg"
+									target="_blank"
+									rel="noopener"
+								></a>
+							</p>
+							<label class="tick"
+								><input
+									id="lead-followed"
+									name="followed"
+									type="checkbox"
+									value="yes"
+									disabled
+								/><span>I followed Mohamad Firdaus Daud on LinkedIn</span></label
+							>
+						</div>
+						<label class="tick"
+							><input name="consent" type="checkbox" value="yes" /><span
+								>Send me Greenfield updates by email: factory, progress, and job updates for my
+								sector and level. I can unsubscribe later. The list is not sold.</span
+							></label
+						>
+						<p id="lead-error" class="form-error" role="alert" tabindex="-1" hidden></p>
+						<button id="lead-submit" class="btn" type="submit">Unlock Premium</button>
+					</form>
+				</div>
+				<div id="unlock-done" class="detail-part" hidden>
+					<h2 tabindex="-1">Premium is on. You are on the Greenfield list.</h2>
+					<div class="row">
+						<button class="btn" type="button" data-close>Go to the tracker</button>
+					</div>
+				</div>
+			</div>
+		</dialog>
 		<div id="toast" class="toast" role="status" hidden></div>
 		<div id="print"></div>
 		<noscript><p class="wrap">This page needs JavaScript to show projects and jobs.</p></noscript>

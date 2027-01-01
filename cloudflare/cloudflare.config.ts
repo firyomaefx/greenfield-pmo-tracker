@@ -19,6 +19,9 @@ export default defineConfig(({ mode }) => ({
 		env: {
 			DB: bindings.d1({ id: "a32d6814-4a9a-4e6f-ba50-eb1b22c865a8", name: "greenfieldtracker" }),
 			AI: bindings.ai({ dev: { remote: true } }),
+			// Private: no public address. It holds the resumes of the Premium survey.
+			RESUMES: bindings.r2({ name: "greenfield-resumes" }),
+			LEAD_LIMIT: bindings.rateLimit({ namespace: "7301", simple: { limit: 5, period: 60 } }),
 			DAILY: bindings.workflow({
 				name: "greenfieldtracker-daily",
 				worker: "greenfieldtracker",

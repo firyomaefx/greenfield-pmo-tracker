@@ -1,6 +1,8 @@
 import { DailyUpdate } from "./daily.ts";
 import type { DailyParams } from "./daily.ts";
 
+import { saveLead } from "./leads.ts";
+
 export { DailyUpdate };
 
 const HEADERS = {
@@ -27,6 +29,11 @@ export default {
 			return new Response(json, {
 				headers: { ...HEADERS, "Cache-Control": "public, max-age=300" },
 			});
+		}
+
+		// Write only. No route reads, lists or exports leads.
+		if (pathname === "/api/leads" && request.method === "POST") {
+			return saveLead(request, env);
 		}
 
 		// Only the development server sets ALLOW_MANUAL_RUN. The public site has no way to start a run.

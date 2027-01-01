@@ -11,3 +11,12 @@ try {
 } catch {
 	// Storage is blocked. The page then follows the system setting.
 }
+
+// Select the Free or Premium view before the page appears.
+try {
+	if (localStorage.getItem("greenfieldPremium") === "1") {
+		document.documentElement.dataset.tier = "premium";
+	}
+} catch {
+	// Storage is blocked. The page then shows the Free view.
+}

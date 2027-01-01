@@ -48,3 +48,20 @@ UPDATE updates SET hidden = 1 WHERE url = '<article address>';
 - Most adverts state only "Penang". The page then shows "Penang, site not stated".
 - Google Jobs has no official API. The page has buttons that open a Google jobs search.
 - Some networks block `workers.dev` addresses, so share the address above.
+
+## Free and Premium
+
+- A first visit is Free. A valid survey turns on Premium in that browser only (`localStorage`, key `greenfieldPremium`).
+- This gate only selects the view. The snapshot is public, so the gate does not protect data.
+- The paid button does nothing yet. Add Stripe later in `startCheckout()` in `web/unlock.ts`.
+- The page cannot check a LinkedIn follow. Compare the saved profile address with your followers.
+
+### Leads (personal data)
+
+`POST /api/leads` saves the survey in the D1 table `leads`. It saves the resume in the private R2 bucket `greenfield-resumes`. No route reads them back. Do not turn on public access for this bucket, and do not add lead data to the snapshot.
+
+- **Read:** open the Cloudflare dashboard, then D1, `greenfieldtracker`, Console: `SELECT * FROM leads ORDER BY created_at DESC;`. The column `resume_key` is the file name in the R2 bucket.
+- **Delete or unsubscribe:** first delete the file with the `resume_key` name in R2. Then run `DELETE FROM leads WHERE email = '...';`.
+- **Limits:** 5 tries per minute from one address, 300 leads per day, 5 MB for each resume.
+
+A new installation needs the bucket before the first deploy: `npx cf r2 buckets create --name greenfield-resumes`.
