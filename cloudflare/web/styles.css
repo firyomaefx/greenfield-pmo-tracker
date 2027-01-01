@@ -959,8 +959,7 @@ dialog::backdrop {
 .detail-part:not([hidden]),
 .lead-form,
 .lead-form fieldset,
-.follow,
-.pay {
+.follow {
 	display: grid;
 	gap: 14px;
 	min-width: 0;
@@ -1009,16 +1008,8 @@ dialog::backdrop {
 	color: var(--muted);
 	cursor: not-allowed;
 }
-.follow,
-.pay {
+.follow {
 	gap: 8px;
-}
-.pay {
-	border-bottom: 1px solid var(--line);
-	padding-bottom: 14px;
-}
-.pay .small:empty {
-	display: none;
 }
 .form-error {
 	color: var(--bad);
