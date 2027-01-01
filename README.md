@@ -69,6 +69,7 @@ npm run dev
 ```
 
 See [`cloudflare/README.md`](cloudflare/README.md) for the design, the commands and the setup.
+AI coding tools can read [`AGENTS.md`](AGENTS.md) for the context and the rules.
 
 ## Versions
 
