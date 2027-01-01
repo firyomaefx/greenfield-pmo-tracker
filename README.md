@@ -1,220 +1,84 @@
-# 🏭 Greenfield Factory Project Tracker
+# Greenfield Factory Project Tracker
 
-**PMP Portfolio Dashboard — Kulim, Batu Kawan & Bayan Lepas (2025–2028)**
+New factories, project progress and open jobs in **Kulim, Batu Kawan and Bayan Lepas**, Malaysia.
+The tracker is free to use. It updates itself once per day.
 
-[![Scrape Pipeline](https://github.com/firyomaefx/greenfield-factory-tracker/actions/workflows/scrape.yml/badge.svg)](https://github.com/firyomaefx/greenfield-factory-tracker/actions/workflows/scrape.yml)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Live-brightgreen)](https://greenfield-pmo-tracker.streamlit.app)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-orange)](https://ko-fi.com/greenfieldtrackerbypedot)
+### [Open the live tracker → greenfield.duitpoket.fun](https://greenfield.duitpoket.fun)
 
----
+[![Greenfield Factory Project Tracker: new factories, project progress and open jobs](cloudflare/public/preview.png)](https://greenfield.duitpoket.fun)
 
-## 👁️ Live Dashboard
+## What you can do
 
-| Deployment | URL |
-|------------|-----|
-| **Streamlit Cloud** | [greenfield-pmo-tracker.streamlit.app](https://greenfield-pmo-tracker.streamlit.app) |
-| **Supabase DB** | [configured via secrets] |
-| **Ko-fi Donation** | [ko-fi.com/greenfieldtrackerbypedot](https://ko-fi.com/greenfieldtrackerbypedot) |
+- **Find jobs.** Search open jobs by title, employer, type and area.
+- **Follow projects.** See 20 original factory projects, and new projects that the tracker finds in the news.
+- **Read progress.** See dated updates from public news sources.
+- **Review risks.** Use the risk register and the action checklist.
 
----
+## Free and Premium
 
-## 🚀 Quick Start
+Nobody pays. A short survey unlocks Premium in your browser.
 
-### Method A: Standalone HTML (No Installation)
-Double-click `Greenfield_Dashboard.html` — opens in any browser. All 20 projects, filters, milestones, risk register, and action items. **Apple-inspired "Amazing Green" UI theme.**
+| Part | Free | Premium |
+| --- | --- | --- |
+| Jobs | Search, filters and the first 8 results | All results and CSV download |
+| Projects | Company, area, sector and phase | Investment, jobs, milestones, news and source |
+| Updates | Headlines | Full text and source |
+| Risks and actions | – | Risk register and checklist |
+| Download and print | – | CSV, Print / Save PDF |
 
-### Method B: Streamlit Cloud
-Visit: [https://greenfield-pmo-tracker.streamlit.app](https://greenfield-pmo-tracker.streamlit.app)
+The survey asks for contact and career details, and a resume. The answers are stored privately. They are not in this repository or in the public data.
 
-### Method C: Local Streamlit (Supabase-backed)
-```bash
-git clone https://github.com/firyomaefx/greenfield-factory-tracker.git
-cd greenfield-factory-tracker
-pip install -r requirements.txt
-streamlit run dashboard.py
+## How it works
+
+```mermaid
+flowchart LR
+    A["Daily run<br/>06:00 Malaysia time"] --> B["News feeds"]
+    A --> C["Employer career pages"]
+    B --> D["AI reads each article"]
+    D --> E["Code checks the quote,<br/>company, area and numbers"]
+    C --> F["Database"]
+    E --> F
+    F --> G["Public page"]
 ```
 
----
+1. The run reads four news feeds and the career pages of twelve employers.
+2. An AI model reads each relevant article and returns facts.
+3. Code rejects a fact if the article does not support it.
+4. The run saves the new data, and the page shows it.
 
-## 📊 Tracked Projects (20 Companies)
+The 20 original projects never change. Entries that the AI adds have the "Auto-detected" label.
 
-| Location | Color | Companies | Count |
-|----------|-------|-----------|-------|
-| **Kulim** | 🟢 Emerald | Novolyte, AIXTRON, Medtronic, Ferrotec, Ichia Technologies, AT&S, Hyundai Motor, Unigen, Pivotal Systems | 9 |
-| **Batu Kawan** | 🔵 Sapphire | UMediC Group Berhad, Hotayi Electronic, Benchmark Precision Technologies, Chipbond Technology | 4 |
-| **Bayan Lepas** | 🟠 Amber | AMD, Monolithic Power Systems (MPS), Bitdeer Technologies, congatec, V-Chip, Hanic, Penang ATE Campus | 7 |
+## Limits
 
----
+- AI entries can contain errors. Check the source before you use a fact.
+- Some employer sites refuse automated reading. The tracker does not go around these checks, so it does not show every job.
+- Many adverts state only "Penang". The page then shows "Penang, site not stated".
 
-## 🎨 Amazing Green UI Theme
+## Technology
 
-Apple-inspired design system with forest and emerald tones:
+Everything runs on Cloudflare: Workers, Static Assets, D1, R2, Workflows and Workers AI. The code is TypeScript.
 
-| Element | Style |
-|---------|-------|
-| **Typography** | -apple-system, SF Pro Display, SF Pro Text, Inter |
-| **Background** | `#f0faf5` (mint white) |
-| **Header** | `linear-gradient(135deg, #0d2b1d, #1a5c32, #1a8a4a)` |
-| **Cards** | Frosted glass (`backdrop-filter: blur(20px)`) |
-| **KPI Values** | `#0d2b1d` (deep forest), weight 800 |
-| **Dark Mode** | Auto-detected via `prefers-color-scheme: dark` |
-| **Badges** | Gradient emerald / sapphire / amber with subtle glow |
+The code is in [`cloudflare/`](cloudflare). To run it on your computer, you need Node.js 22.19 or later in version 22, 24.11 or later in version 24, or 26 and later:
 
----
-
-## 🗄️ Architecture
-
-```
-┌──────────────────────────────────────────────────────────┐
-│              .github/workflows/scrape.yml (Every 6h)      │
-│                                                           │
-│  RSS Scraper ─► Web Scraper ─► Bursa ─► Job Scraper    │
-│       │                                 │                 │
-│       └──────── NLP Processor ──────────┘                │
-│                     │                                     │
-│              Supabase Database                             │
-└──────────────────────┬───────────────────────────────────┘
-                       │
-                       ▼
-┌──────────────────────────────────────────────────────────┐
-│                  Streamlit Cloud                           │
-│                                                           │
-│  dashboard.py ─► Supabase Client ─► Amazing Green UI     │
-│                                                           │
-│  • KPI Dashboard           • Auto-detect new companies   │
-│  • Milestone tables        • Location filters            │
-│  • Risk register           • Ko-fi donation unlock       │
-│  • Job links (unlocked)    • Dark mode auto-switch        │
-└──────────────────────────────────────────────────────────┘
+```sh
+git clone https://github.com/firyomaefx/greenfield-pmo-tracker.git
+cd greenfield-pmo-tracker/cloudflare
+npm install
+npm test
+npm run dev
 ```
 
----
+See [`cloudflare/README.md`](cloudflare/README.md) for the design, the commands and the setup.
 
-## 📁 Project Structure
+## Versions
 
-```
-greenfield-factory-tracker/
-├── dashboard.py                        # Streamlit app (Supabase + Ko-fi)
-├── Greenfield_Dashboard.html           # Standalone HTML (Amazing Green)
-├── tracker.md                          # PMP milestone log
-├── README.md                           # This file
-├── VERSION                             # Semantic version
-├── requirements.txt                    # 13 Python packages
-├── .env.example                        # Config template
-│
-├── database/
-│   ├── schema.sql                      # 6 tables + RLS policies
-│   ├── supabase_client.py              # Full CRUD wrapper (20+ functions)
-│   └── seed_supabase.py                # 20-project data seeder
-│
-├── scrapers/
-│   ├── base_scraper.py                 # Rate-limited HTTP client
-│   ├── rss_scraper.py                  # 3 Malaysian RSS feeds
-│   ├── mida_scraper.py                 # MIDA.gov.my news feed
-│   ├── penang_scraper.py               # InvestPenang.gov.my news feed
-│   ├── bursa_scraper.py                # Bursa Malaysia
-│   ├── job_scraper.py                  # Job postings aggregator
-│   ├── company_scraper.py              # 4 direct company press pages
-│   ├── nlp_processor.py                # Auto-detect new companies
-│   └── run_all.py                      # Main orchestrator
-│
-├── utils/
-│   ├── unlock_manager.py               # Ko-fi → unlock code system
-│   └── deduplicator.py                 # Content-based dedup
-│
-└── .github/workflows/
-    ├── scrape.yml                       # 6h CI/CD pipeline
-    ├── tests.yml                        # Automated tests
-    └── release.yml                      # Release management workflow
-```
+| Version | Date | Change |
+| --- | --- | --- |
+| [2.0.0](https://github.com/firyomaefx/greenfield-pmo-tracker/releases/tag/v2.0.0) | January 2027 | New tracker on Cloudflare, with daily updates, jobs and a new design |
+| [1.x](https://github.com/firyomaefx/greenfield-pmo-tracker/releases) | May 2026 to January 2027 | First version, on Streamlit and Supabase |
 
----
+The files outside `cloudflare/` belong to version 1. That version is not maintained, and its data pipeline is off. Its instructions are in the [version 1.1.4 README](https://github.com/firyomaefx/greenfield-pmo-tracker/blob/v1.1.4/README.md).
 
-## ☕ Donation & Job Links
+## Author
 
-Support the tracker and unlock **live job listings** from all 20+ tracked factories:
-
-1. Donate at [ko-fi.com/greenfieldtrackerbypedot](https://ko-fi.com/greenfieldtrackerbypedot)
-2. Receive an **unlock code** via email
-3. Enter the code in the dashboard → job links become visible. The code does not expire, so enter it again after a page refresh
-4. Job listings are scraped automatically and refreshed once a day
-
----
-
-## ⚙️ CI/CD Pipelines
-
-| Workflow | Trigger | What It Does |
-|----------|---------|--------------|
-| `scrape.yml` | Every 6h + manual | Runs all 6 scrapers, deduplicates, stores to Supabase |
-| `tests.yml` | Pull requests + master | Runs the automated tests (no secrets, no live database) |
-| `release.yml` | Manual + version input | Tags release, generates changelog, creates GitHub Release |
-
----
-
-## 🔑 Environment Variables
-
-| Variable | Required | Purpose |
-|----------|----------|---------|
-| `SUPABASE_URL` | Yes | Supabase project URL |
-| `SUPABASE_ANON_KEY` | Yes | Public read access |
-| `SUPABASE_SERVICE_KEY` | For seeding/scraper | Full read/write access (never commit) |
-| `KOFI_URL` | No | Donation page link |
-
----
-
-## 🗃️ Database Setup
-
-- **New database:** run `database/schema.sql` in the Supabase SQL Editor.
-- **Existing database:** run `database/migrations/001_fix_public_functions.sql` once. Donation codes and job listings need it.
-
----
-
-## 🧪 Tests
-
-```bash
-pip install -r requirements.txt pytest pyyaml
-python -m pytest -q
-```
-
----
-
-## 📦 Dependencies
-
-```
-streamlit>=1.40.0        # Web framework
-pandas>=2.2.0            # Data processing
-supabase>=2.3.0          # Database client
-feedparser>=6.0.11       # RSS parsing
-beautifulsoup4>=4.12.0   # HTML scraping
-lxml>=5.0.0              # XML/HTML parser
-httpx>=0.27.0            # HTTP client
-requests>=2.32.0         # HTTP requests
-streamlit-autorefresh    # Auto-refresh
-reportlab>=4.0.0         # PDF export
-yagmail>=0.15.293        # Email alerts
-python-dotenv>=1.0.0     # Environment config
-python-dateutil>=2.8.2   # Date parsing
-```
-
----
-
-## 📝 Release History
-
-| Version | Date | Highlights |
-|---------|------|------------|
-| **v1.1.5** | 2027-01 | Scraper pipeline repaired, whole-word company matching, reusable donation codes, faster dashboard, tests |
-| **v1.0.0** | 2026-05 | Initial release — 20 projects, Amazing Green theme, Supabase, Ko-fi, scrapers, CI/CD |
-
----
-
-## 👤 Author
-
-**firyomaefx** — PMP Professional  
-GitHub: [@firyomaefx](https://github.com/firyomaefx)  
-Ko-fi: [greenfieldtrackerbypedot](https://ko-fi.com/greenfieldtrackerbypedot)
-
----
-
-<p align="center">
-  <sub>Amazing Green Theme — Engineered for professional portfolio management.</sub>
-</p>
+[LinkedIn](https://www.linkedin.com/in/firdausdaud-mfg) · [GitHub](https://github.com/firyomaefx)
