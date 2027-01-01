@@ -82,4 +82,4 @@ The files outside `cloudflare/` belong to version 1. That version is not maintai
 
 ## Author
 
-[LinkedIn](https://www.linkedin.com/in/firdausdaud-mfg) · [GitHub](https://github.com/firyomaefx)
+Made by Mohamad Firdaus Daud. If this tracker helps you, **[follow me on LinkedIn](https://www.linkedin.com/in/firdausdaud-mfg)** and share it with a friend.

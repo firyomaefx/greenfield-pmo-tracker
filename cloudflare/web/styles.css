@@ -1030,3 +1030,39 @@ dialog::backdrop {
 	justify-self: start;
 	align-self: flex-start;
 }
+
+/* LinkedIn: the logo takes the text colour, and the button uses the LinkedIn blue. */
+.sprite {
+	position: absolute;
+	width: 0;
+	height: 0;
+}
+.in-logo {
+	flex: none;
+	fill: currentcolor;
+	stroke: none;
+}
+.btn.linkedin,
+.hero .btn.linkedin {
+	gap: 10px;
+	background: #0a66c2;
+	border-color: #0a66c2;
+	color: #fff;
+}
+.btn.linkedin:hover {
+	background: #004182;
+	border-color: #004182;
+}
+.hero .btn.linkedin {
+	margin-top: 14px;
+}
+.follow-card > .in-logo {
+	width: 44px;
+	height: 44px;
+	border-radius: 4px;
+	background: #fff;
+	color: #0a66c2;
+}
+.follow-card > div {
+	flex: 1 1 200px;
+}
