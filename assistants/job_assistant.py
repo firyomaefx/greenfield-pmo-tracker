@@ -35,6 +35,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database.supabase_client import (
+    get_all_active_jobs,
     get_jobs_preview,
     get_jobs_by_zone,
     get_jobs_by_company,
@@ -50,7 +51,8 @@ CATEGORIES = [
     "Logistics", "Admin", "IT", "Management",
 ]
 
-ZONES = ["Kulim", "Batu Kawan", "Bayan Lepas"]
+# "Penang" holds companies whose exact zone is not confirmed.
+ZONES = ["Kulim", "Batu Kawan", "Bayan Lepas", "Penang"]
 
 LAST_UPDATED = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -121,18 +123,14 @@ def filter_jobs(zone: str = None, company: str = None, category: str = None, unl
         filter_desc.append(f"Category: {category}")
     else:
         # Return all active jobs across all zones
-        all_jobs = []
-        for z in ZONES:
-            all_jobs.extend(get_jobs_by_zone(z))
-        jobs = all_jobs
+        jobs = get_all_active_jobs()
         filter_desc.append("All Zones & Companies")
 
     formatted = []
     for j in jobs:
-        comp_data = j.get("companies", {})
         formatted.append({
-            "company": comp_data.get("name", "?"),
-            "zone": comp_data.get("location", "?"),
+            "company": j.get("company_name", "?"),
+            "zone": j.get("company_location", "?"),
             "title": j.get("title", ""),
             "category": j.get("category", "Uncategorized"),
             "url": j.get("job_url", ""),

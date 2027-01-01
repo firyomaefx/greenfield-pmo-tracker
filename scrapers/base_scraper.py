@@ -1,10 +1,12 @@
 """Base scraper with rate limiting, user-agent rotation, and error handling."""
 import time
 import random
+import feedparser
 import requests
 from abc import ABC, abstractmethod
 from typing import Optional, Dict, List
 from datetime import datetime
+from bs4 import BeautifulSoup
 
 USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
@@ -19,6 +21,8 @@ class BaseScraper(ABC):
         self.min_delay = min_delay
         self.max_delay = max_delay
         self.last_request = 0.0
+        self.skipped = False  # True when scrape() chose not to run (e.g. cooldown)
+        self.fetch_errors = 0
         self.session = requests.Session()
 
     def _random_delay(self):
@@ -33,7 +37,7 @@ class BaseScraper(ABC):
             "User-Agent": random.choice(USER_AGENTS),
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9,ms;q=0.8",
-            "Accept-Encoding": "gzip, deflate, br",
+            "Accept-Encoding": "gzip, deflate",
             "Connection": "keep-alive",
             "DNT": "1",
         }
@@ -46,7 +50,29 @@ class BaseScraper(ABC):
             return resp.text
         except requests.RequestException as e:
             print(f"[{self.name}] Fetch error for {url}: {str(e)[:100]}")
+            self.fetch_errors += 1
             return None
+
+    def fetch_feed(self, url: str, source: str, detected_by: str, limit: int = 20) -> List[Dict]:
+        """Read an RSS feed and return its entries as news items."""
+        xml = self.fetch(url)
+        if not xml:
+            return []
+        items = []
+        for entry in feedparser.parse(xml).entries[:limit]:
+            title = entry.get("title", "")
+            body = BeautifulSoup(entry.get("summary", ""), "html.parser").get_text(" ", strip=True)[:500]
+            if title:
+                items.append({
+                    "source": source,
+                    "title": title,
+                    "body": body,
+                    "source_url": entry.get("link", ""),
+                    "published_at": entry.get("published", ""),
+                    "raw_text": f"{title} {body}".lower(),
+                    "detected_by": detected_by,
+                })
+        return items
 
     @abstractmethod
     def scrape(self) -> List[Dict]:

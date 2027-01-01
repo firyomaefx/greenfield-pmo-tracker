@@ -1,14 +1,6 @@
 -- Supabase Schema: Greenfield Factory Project Tracker
 -- Phase 2: Database Layer for Kulim, Batu Kawan & Bayan Lepas
 
--- Enable RLS
-ALTER TABLE IF EXISTS companies ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS milestones ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS news_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS jobs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS scrape_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS donation_codes ENABLE ROW LEVEL SECURITY;
-
 -- Location constraint updated v1.1.0: added 'Penang' for unverified sub-zone
 CREATE TABLE IF NOT EXISTS companies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -105,6 +97,14 @@ CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_active ON jobs(is_active) WHERE is_active = true;
 CREATE INDEX IF NOT EXISTS idx_donation_codes_unused ON donation_codes(code) WHERE is_used = false;
 
+-- Enable RLS (after the tables exist, so a new database is protected too)
+ALTER TABLE companies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE milestones ENABLE ROW LEVEL SECURITY;
+ALTER TABLE news_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scrape_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE donation_codes ENABLE ROW LEVEL SECURITY;
+
 -- RLS Policies: Public read for companies, milestones, news
 DROP POLICY IF EXISTS "Allow public read companies" ON companies;
 CREATE POLICY "Allow public read companies" ON companies
@@ -163,26 +163,28 @@ ALTER TABLE public.jobs ADD COLUMN IF NOT EXISTS last_verified TIMESTAMPTZ DEFAU
 -- ============================================================
 
 -- 1. Verify donation unlock code without service key
+-- A code stays valid after its first use, so a donor can enter it again after a refresh.
+-- The email column is always NULL: callers need only is_valid, and the email is private.
 CREATE OR REPLACE FUNCTION verify_donation_code(code_input TEXT)
 RETURNS TABLE(code TEXT, is_valid BOOLEAN, email TEXT)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   RETURN QUERY
-  SELECT dc.code, NOT COALESCE(dc.is_used, false) AS is_valid, dc.email
-  FROM donation_codes dc
+  SELECT dc.code, true AS is_valid, NULL::TEXT AS email
+  FROM public.donation_codes dc
   WHERE dc.code = UPPER(TRIM(code_input));
 END;
 $$;
 GRANT EXECUTE ON FUNCTION verify_donation_code TO anon, authenticated;
 
--- 2. Mark unlock code as consumed
+-- 2. Record the first use of an unlock code
 CREATE OR REPLACE FUNCTION consume_donation_code(code_input TEXT)
 RETURNS BOOLEAN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  UPDATE donation_codes SET is_used = true, used_at = NOW()
+  UPDATE public.donation_codes SET is_used = true, used_at = NOW()
   WHERE code = UPPER(TRIM(code_input)) AND is_used = false;
   RETURN FOUND;
 END;
@@ -208,7 +210,7 @@ BEGIN
   SELECT j.id, c.name, c.location,
     j.title, j.job_url, j.source, j.location, j.category,
     j.posted_at, j.last_verified, j.is_active, j.created_at
-  FROM jobs j JOIN companies c ON j.company_id = c.id
+  FROM public.jobs j JOIN public.companies c ON j.company_id = c.id
   WHERE j.is_active = true
     AND (zone_filter IS NULL OR c.location = zone_filter)
     AND (category_filter IS NULL OR j.category = category_filter)
@@ -225,7 +227,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
   RETURN QUERY
-  SELECT DISTINCT j.category FROM jobs j
+  SELECT DISTINCT j.category FROM public.jobs j
   WHERE j.is_active = true AND j.category != 'Uncategorized'
   ORDER BY j.category;
 END;

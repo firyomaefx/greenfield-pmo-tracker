@@ -3,7 +3,7 @@ import os
 import sys
 import time
 from datetime import datetime
-from typing import List, Dict
+from typing import List, Dict, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -14,9 +14,10 @@ from scrapers.bursa_scraper import BursaScraper
 from scrapers.job_scraper import BraveJobScraper
 from scrapers.company_scraper import CompanyScraper
 from scrapers.nlp_processor import classify_news_item
+from utils.company_matcher import match_company
 from utils.deduplicator import deduplicate
 from database.supabase_client import (
-    get_all_companies, get_company_by_name, upsert_company_by_name,
+    get_all_companies, upsert_company_by_name,
     insert_news_item, insert_job, log_scrape_run, deactivate_old_jobs,
     update_company_from_scrape, get_jobs_preview
 )
@@ -31,160 +32,180 @@ SCRAPERS = [
 ]
 
 
-def run_all_scrapers() -> List[Dict]:
-    """Run all scrapers and collect results."""
+# These sources cover the whole country or the world, so their news must name a tracked location.
+# InvestPenang and the Bursa scraper are already limited to tracked places and companies.
+LOCAL_SOURCES = {"penang", "bursa"}
+SUB_ZONES = {"Kulim", "Batu Kawan", "Bayan Lepas"}
+
+
+def _log_run(**kwargs):
+    """Log a run. A logging problem must not stop the pipeline."""
+    try:
+        log_scrape_run(**kwargs)
+    except Exception as e:
+        print(f"  [{kwargs['source']}] Could not write scrape log: {e}")
+
+
+def run_all_scrapers() -> Tuple[List[Dict], int]:
+    """Run all scrapers. Returns the collected items and the number of failed scrapers."""
     all_items = []
+    failed = 0
     for name, scraper in SCRAPERS:
         t0 = time.time()
         try:
             items = scraper.scrape()
-            elapsed = time.time() - t0
-            all_items.extend(items)
-            log_scrape_run(source=name, status="success",
-                          items_found=len(items), duration_seconds=round(elapsed, 2))
-            print(f"  [{name}] {len(items)} items in {elapsed:.1f}s")
+            if scraper.fetch_errors and not items:
+                raise RuntimeError(f"{scraper.fetch_errors} page(s) could not be loaded")
         except Exception as e:
-            elapsed = time.time() - t0
-            log_scrape_run(source=name, status="failed", errors=str(e),
-                          duration_seconds=round(elapsed, 2))
+            failed += 1
+            _log_run(source=name, status="failed", errors=str(e),
+                     duration=round(time.time() - t0, 2))
             print(f"  [{name}] FAILED: {e}")
-    return all_items
+            continue
+
+        if scraper.skipped:
+            # Not logged: a "success" entry here would restart the cooldown on every run.
+            print(f"  [{name}] skipped")
+            continue
+
+        elapsed = time.time() - t0
+        all_items.extend(items)
+        _log_run(source=name, status="success", items_found=len(items),
+                 duration=round(elapsed, 2))
+        print(f"  [{name}] {len(items)} items in {elapsed:.1f}s")
+    return all_items, failed
 
 
-def process_and_store(items: List[Dict]):
-    """Deduplicate, classify, store items, and auto-update company records (v1.1.0 DMAIC)."""
+def find_company_name(item: Dict, known_names: List[str]) -> Optional[str]:
+    """Name of the company an item is about, or None if the item is not relevant."""
+    if item.get("detected_by") == "brave_jobs":
+        return item.get("company")
+
+    if not item.get("extracted_location") and item.get("detected_by") not in LOCAL_SOURCES:
+        return None
+
+    # The company that builds or opens the site is the subject, so it comes first.
+    extracted = item.get("extracted_company")
+    if extracted:
+        return match_company(extracted, known_names) or extracted
+
+    text = f"{item.get('title', '')} {item.get('body', '')}"
+    if item.get("detected_by") == "company_page":
+        text = f"{item.get('source', '')} {text}"
+    return match_company(text, known_names)
+
+
+def store_item(item: Dict, companies: Dict[str, Dict]) -> Dict[str, int]:
+    """Store one classified item. Returns the counters to add to the report."""
+    counts = {"news": 0, "jobs": 0, "updated": 0, "location_fixes": 0}
+    is_job = item.get("detected_by") in ("jobs", "brave_jobs")
+
+    name = find_company_name(item, [c["name"] for c in companies.values()])
+    if not name:
+        return counts
+
+    company = companies.get(name.lower())
+    if not company:
+        location = item.get("zone") or item.get("extracted_location") or "Penang"
+        company = upsert_company_by_name({
+            "name": name,
+            "location": location,
+            "location_verified": False,
+            "sector": "TBD",
+            "status": "Discovered",
+            "phase": "Verification Pending",
+            "is_auto_detected": True,
+            "needs_review": True,
+            "latest_news": item.get("title", "")[:300],
+            "source_url": item.get("source_url", "")
+        })
+        if not company:
+            return counts
+        companies[name.lower()] = company
+        print(f"  [NEW COMPANY] {name} ({location})")
+
+    if is_job:
+        if insert_job({
+            "company_id": company["id"],
+            "title": item["title"],
+            "job_url": item.get("source_url", ""),
+            "source": item["source"],
+            "location": item.get("zone") or item.get("extracted_location") or "",
+            "category": item.get("category", "Uncategorized"),
+            "posted_at": item.get("published_at") or datetime.now().isoformat()
+        }):
+            counts["jobs"] = 1
+        return counts  # a job ad is not company news, so the company record stays as it is
+
+    if insert_news_item({
+        "company_id": company["id"],
+        "title": item["title"],
+        "body": item.get("body", ""),
+        "source": item["source"],
+        "source_url": item.get("source_url", ""),
+        "published_at": item.get("published_at", ""),
+        "detected_by": item.get("detected_by", "")
+    }):
+        counts["news"] = 1
+        # Only new stories update the record. Old ones would replace newer headlines.
+        if update_company_from_scrape(company["id"], item):
+            counts["updated"] = 1
+            new_location = item.get("extracted_location")
+            if (new_location in SUB_ZONES and not company.get("location_verified", True)
+                    and company.get("location") != new_location):
+                counts["location_fixes"] = 1
+                company.update(location=new_location, location_verified=True)
+    return counts
+
+
+def process_and_store(items: List[Dict]) -> Tuple[int, int]:
+    """Deduplicate, classify and store items, then print the report (v1.1.0 DMAIC).
+    Returns (items stored, items that failed)."""
     print(f"\n  Processing {len(items)} raw items...")
     unique = deduplicate(items)
 
-    existing_companies = {c["name"].lower(): c for c in get_all_companies()}
-    new_news = 0
-    new_jobs = 0
-    companies_updated = 0
-    location_fixes = 0
+    companies = {c["name"].lower(): c for c in get_all_companies()}
+    totals = {"news": 0, "jobs": 0, "updated": 0, "location_fixes": 0}
+    errors = 0
 
     for item in unique:
-        item = classify_news_item(item)
-        company_id = None
-
-        # Priority 1: Brave jobs already have pre-matched company + zone
-        if item.get("detected_by") == "brave_jobs" and item.get("company"):
-            matched_name = item["company"]
-            if matched_name.lower() in existing_companies:
-                company_id = existing_companies[matched_name.lower()]["id"]
-            else:
-                new_comp = upsert_company_by_name({
-                    "name": matched_name,
-                    "location": item.get("zone") or "Penang",
-                    "sector": "TBD",
-                    "status": "Discovered",
-                    "phase": "Verification Pending",
-                    "is_auto_detected": True,
-                    "needs_review": True,
-                    "latest_news": item.get("title", "")[:300],
-                    "source_url": item.get("source_url", "")
-                })
-                if new_comp:
-                    company_id = new_comp["id"]
-                    existing_companies[matched_name.lower()] = new_comp
-                    print(f"  [NEW COMPANY via Brave] {matched_name} ({item.get('zone','?')})")
-        else:
-            extracted_name = item.get("extracted_company", "")
-            if extracted_name and extracted_name.lower() in existing_companies:
-                company_id = existing_companies[extracted_name.lower()]["id"]
-            elif extracted_name:
-                new_comp = upsert_company_by_name({
-                    "name": extracted_name,
-                    "location": item.get("extracted_location") or "Penang",
-                    "sector": "TBD",
-                    "status": "Discovered",
-                    "phase": "Verification Pending",
-                    "is_auto_detected": True,
-                    "needs_review": True,
-                    "latest_news": item.get("title", "")[:300],
-                    "source_url": item.get("source_url", "")
-                })
-                if new_comp:
-                    company_id = new_comp["id"]
-                    existing_companies[extracted_name.lower()] = new_comp
-                    print(f"  [NEW COMPANY] {extracted_name} ({item.get('extracted_location','?')})")
-
-        if not company_id:
-            continue
-
-        # Store the item
-        detected = item.get("detected_by", "")
-        if detected in ["rss", "mida", "penang", "bursa", "company_page"]:
-            result = insert_news_item({
-                "company_id": company_id,
-                "title": item["title"],
-                "body": item.get("body", ""),
-                "source": item["source"],
-                "source_url": item.get("source_url", ""),
-                "published_at": item.get("published_at", ""),
-                "detected_by": detected
-            })
-            if result:
-                new_news += 1
-        elif detected in ["jobs", "brave_jobs"]:
-            job_zone = item.get("zone") or item.get("extracted_location", "")
-            job_category = item.get("category", "Uncategorized")
-            result = insert_job({
-                "company_id": company_id,
-                "title": item["title"],
-                "job_url": item.get("source_url", ""),
-                "source": item["source"],
-                "location": job_zone,
-                "category": job_category,
-                "posted_at": item.get("published_at", datetime.now().isoformat())
-            })
-            if result:
-                new_jobs += 1
-        else:
-            result = insert_news_item({
-                "company_id": company_id,
-                "title": item["title"],
-                "body": item.get("body", ""),
-                "source": item["source"],
-                "source_url": item.get("source_url", ""),
-                "published_at": item.get("published_at", ""),
-                "detected_by": detected
-            })
-            if result:
-                new_news += 1
-
-        # DMAIC auto-update: refresh company record from scraped data
         try:
-            updated = update_company_from_scrape(company_id, item)
-            if updated:
-                companies_updated += 1
-                if item.get("extracted_location") and existing_companies.get(
-                    item.get("extracted_company", "").lower(), {}
-                ).get("location") != item.get("extracted_location"):
-                    location_fixes += 1
-        except Exception:
-            pass
+            counts = store_item(classify_news_item(item), companies)
+        except Exception as e:
+            errors += 1
+            print(f"  [STORE ERROR] {item.get('title', '')[:60]}: {e}")
+            continue
+        for key, value in counts.items():
+            totals[key] += value
 
     # DMAIC Report
     print(f"\n  {'='*50}")
     print(f"  DMAIC REPORT")
     print(f"  {'='*50}")
-    print(f"  New news items:   {new_news}")
-    print(f"  New job listings: {new_jobs}")
-    print(f"  Companies updated: {companies_updated}")
-    print(f"  Location fixes:    {location_fixes}")
+    print(f"  New news items:   {totals['news']}")
+    print(f"  New job listings: {totals['jobs']}")
+    print(f"  Companies updated: {totals['updated']}")
+    print(f"  Location fixes:    {totals['location_fixes']}")
+    print(f"  Items that failed: {errors}")
 
     all_comps = get_all_companies()
     verified = sum(1 for c in all_comps if c.get("location_verified", True))
     unverified = len(all_comps) - verified
     print(f"  Location verified: {verified}/{len(all_comps)} (unverified: {unverified})")
 
-    jobs = get_jobs_preview()
+    try:
+        jobs = get_jobs_preview()
+    except Exception as e:
+        print(f"  Cannot count jobs: {e}")
+        print("  Run database/migrations/001_fix_public_functions.sql in Supabase.")
+        jobs = {}
     total_jobs = sum(p["count"] for p in jobs.values())
     print(f"  Total jobs in DB:  {total_jobs}")
     if total_jobs > 0:
         for name, info in sorted(jobs.items(), key=lambda x: -x[1]["count"])[:5]:
             print(f"    {name}: {info['count']} jobs ({info['zone']})")
     print(f"  {'='*50}")
+    return totals["news"] + totals["jobs"], errors
 
 
 if __name__ == "__main__":
@@ -193,12 +214,15 @@ if __name__ == "__main__":
     print("=" * 60)
 
     print("\n  [PHASE 1] Running scrapers...")
-    all_items = run_all_scrapers()
+    all_items, failed_scrapers = run_all_scrapers()
 
     print(f"\n  [PHASE 2] Processing {len(all_items)} items...")
-    process_and_store(all_items)
+    stored, errors = process_and_store(all_items)
 
     print("\n  [CLEANUP] Removing old job listings...")
     deactivate_old_jobs()
+
+    if failed_scrapers == len(SCRAPERS) or (errors and not stored):
+        sys.exit("  [FAILED] The pipeline stored no data. See the errors above.")
 
     print("\n  [DONE] Pipeline complete at", datetime.now().strftime("%H:%M:%S"))

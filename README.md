@@ -66,7 +66,7 @@ Apple-inspired design system with forest and emerald tones:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│              .github/workflows/scrape.yml (Every 12h)     │
+│              .github/workflows/scrape.yml (Every 6h)      │
 │                                                           │
 │  RSS Scraper ─► Web Scraper ─► Bursa ─► Job Scraper    │
 │       │                                 │                 │
@@ -110,8 +110,8 @@ greenfield-factory-tracker/
 ├── scrapers/
 │   ├── base_scraper.py                 # Rate-limited HTTP client
 │   ├── rss_scraper.py                  # 3 Malaysian RSS feeds
-│   ├── mida_scraper.py                 # MIDA.gov.my
-│   ├── penang_scraper.py               # InvestPenang.gov.my
+│   ├── mida_scraper.py                 # MIDA.gov.my news feed
+│   ├── penang_scraper.py               # InvestPenang.gov.my news feed
 │   ├── bursa_scraper.py                # Bursa Malaysia
 │   ├── job_scraper.py                  # Job postings aggregator
 │   ├── company_scraper.py              # 4 direct company press pages
@@ -123,7 +123,8 @@ greenfield-factory-tracker/
 │   └── deduplicator.py                 # Content-based dedup
 │
 └── .github/workflows/
-    ├── scrape.yml                       # 12h CI/CD pipeline
+    ├── scrape.yml                       # 6h CI/CD pipeline
+    ├── tests.yml                        # Automated tests
     └── release.yml                      # Release management workflow
 ```
 
@@ -135,8 +136,8 @@ Support the tracker and unlock **live job listings** from all 20+ tracked factor
 
 1. Donate at [ko-fi.com/greenfieldtrackerbypedot](https://ko-fi.com/greenfieldtrackerbypedot)
 2. Receive an **unlock code** via email
-3. Enter the code in the dashboard → job links become visible **permanently**
-4. Job listings are scraped automatically and refreshed every 12 hours
+3. Enter the code in the dashboard → job links become visible. The code does not expire, so enter it again after a page refresh
+4. Job listings are scraped automatically and refreshed once a day
 
 ---
 
@@ -144,7 +145,8 @@ Support the tracker and unlock **live job listings** from all 20+ tracked factor
 
 | Workflow | Trigger | What It Does |
 |----------|---------|--------------|
-| `scrape.yml` | Every 12h + manual | Runs all 6 scrapers, deduplicates, stores to Supabase |
+| `scrape.yml` | Every 6h + manual | Runs all 6 scrapers, deduplicates, stores to Supabase |
+| `tests.yml` | Pull requests + master | Runs the automated tests (no secrets, no live database) |
 | `release.yml` | Manual + version input | Tags release, generates changelog, creates GitHub Release |
 
 ---
@@ -157,6 +159,22 @@ Support the tracker and unlock **live job listings** from all 20+ tracked factor
 | `SUPABASE_ANON_KEY` | Yes | Public read access |
 | `SUPABASE_SERVICE_KEY` | For seeding/scraper | Full read/write access (never commit) |
 | `KOFI_URL` | No | Donation page link |
+
+---
+
+## 🗃️ Database Setup
+
+- **New database:** run `database/schema.sql` in the Supabase SQL Editor.
+- **Existing database:** run `database/migrations/001_fix_public_functions.sql` once. Donation codes and job listings need it.
+
+---
+
+## 🧪 Tests
+
+```bash
+pip install -r requirements.txt pytest pyyaml
+python -m pytest -q
+```
 
 ---
 
@@ -184,6 +202,7 @@ python-dateutil>=2.8.2   # Date parsing
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| **v1.1.5** | 2027-01 | Scraper pipeline repaired, whole-word company matching, reusable donation codes, faster dashboard, tests |
 | **v1.0.0** | 2026-05 | Initial release — 20 projects, Amazing Green theme, Supabase, Ko-fi, scrapers, CI/CD |
 
 ---

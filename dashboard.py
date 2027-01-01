@@ -3,6 +3,7 @@ Greenfield Factory Project Tracker - Streamlit Dashboard v1.0.0
 PMP Portfolio Tracker: Kulim, Batu Kawan & Bayan Lepas
 Data: Supabase | UI: Amazing Green Theme
 """
+import html
 import streamlit as st
 import pandas as pd
 import os
@@ -15,24 +16,62 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dotenv import load_dotenv
 load_dotenv()
 
-SUPABASE_URL = st.secrets.get("SUPABASE_URL", os.getenv("SUPABASE_URL", ""))
-SUPABASE_ANON_KEY = st.secrets.get("SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", ""))
+def get_setting(name):
+    """Read a setting from Streamlit secrets, or from the environment if there is no secrets file."""
+    try:
+        if name in st.secrets:
+            return st.secrets[name]
+    except FileNotFoundError:
+        pass
+    return os.getenv(name, "")
+
+
+SUPABASE_URL = get_setting("SUPABASE_URL")
+SUPABASE_ANON_KEY = get_setting("SUPABASE_ANON_KEY")
 
 USE_SUPABASE = False
 if SUPABASE_URL and SUPABASE_ANON_KEY:
     os.environ["SUPABASE_URL"] = SUPABASE_URL
     os.environ["SUPABASE_ANON_KEY"] = SUPABASE_ANON_KEY
+
+from assistants.job_assistant import get_preview, filter_jobs, CATEGORIES, ZONES
+from database.seed_supabase import ALL_PROJECTS
+from database.supabase_client import (
+    get_all_companies, get_all_milestones, get_distinct_categories,
+    verify_unlock_code, mark_code_used
+)
+
+
+# Streamlit reruns this file on every click, so keep database results for 10 minutes.
+@st.cache_data(ttl=600, show_spinner=False)
+def load_companies():
+    return get_all_companies()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def load_milestones():
+    return get_all_milestones()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def load_job_preview():
+    return get_preview(unlocked=False)
+
+
+all_companies = ALL_PROJECTS
+milestones_by_company = {}
+if SUPABASE_URL and SUPABASE_ANON_KEY:
     try:
-        from database.supabase_client import (
-            get_all_companies, get_milestones_for_company,
-            get_news_for_company, get_jobs_for_company,
-            verify_unlock_code, mark_code_used
-        )
-        comps = get_all_companies()
-        if comps:
+        db_companies = load_companies()
+        if db_companies:
+            all_companies = db_companies
             USE_SUPABASE = True
-    except Exception:
-        pass
+            milestones_by_company = load_milestones()
+    except Exception as e:
+        print(f"Supabase error: {e}")
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION"), encoding="utf-8") as f:
+    VERSION = f.read().strip().lstrip("v")
 
 KOFI_URL = "https://ko-fi.com/greenfieldtrackerbypedot"
 
@@ -312,11 +351,7 @@ with st.sidebar:
         default=["Kulim", "Batu Kawan", "Bayan Lepas"]
     )
 
-    if USE_SUPABASE:
-        all_companies = get_all_companies()
-    else:
-        from database.seed_supabase import ALL_PROJECTS
-        all_companies = ALL_PROJECTS
+    if not USE_SUPABASE:
         st.warning("Supabase unavailable — using local data")
 
     kulim_companies = [c for c in all_companies if c.get("location") == "Kulim"]
@@ -335,24 +370,30 @@ with st.sidebar:
         st.markdown("### Unlock Job Links")
         code_input = st.text_input("Donation code", type="password", key="unlock_input")
         if code_input:
-            admin_code = st.secrets.get("ADMIN_CODE", os.getenv("ADMIN_CODE", ""))
+            admin_code = get_setting("ADMIN_CODE")
             if admin_code and code_input == admin_code:
                 st.session_state.jobs_unlocked = True
                 st.success("Admin access granted!")
                 st.rerun()
             elif USE_SUPABASE:
-                is_valid = verify_unlock_code(code_input)
-                if is_valid:
-                    mark_code_used(code_input)
-                    st.session_state.jobs_unlocked = True
-                    st.success("Unlocked! Refresh to see jobs.")
-                    st.rerun()
+                try:
+                    is_valid = verify_unlock_code(code_input)
+                    if is_valid:
+                        mark_code_used(code_input)
+                except Exception as e:
+                    print(f"Unlock error: {e}")
+                    st.error("Cannot check the code now. Please try again later.")
                 else:
-                    st.error("Invalid or used code")
+                    if is_valid:
+                        st.session_state.jobs_unlocked = True
+                        st.rerun()
+                    else:
+                        st.error("Invalid code")
             else:
                 st.info("Connect Supabase first")
     else:
         st.success("Job links unlocked!")
+        st.caption("Keep your code. Enter it again if you refresh the page.")
 
 # KPI row
 col1, col2, col3, col4 = st.columns(4)
@@ -398,6 +439,7 @@ else:
                     "Kulim": "location-badge-kulim",
                     "Batu Kawan": "location-badge-batu",
                     "Bayan Lepas": "location-badge-bayan",
+                    "Penang": "location-badge-unverified",
                 }.get(loc, "location-badge-kulim")
                 
                 if not proj.get("location_verified", True):
@@ -405,8 +447,8 @@ else:
 
                 st.markdown(
                     f'<div class="project-card">'
-                    f'<div class="project-title">{proj["name"]}</div>'
-                    f'<span class="{badge_class}">{loc}</span>'
+                    f'<div class="project-title">{html.escape(proj["name"])}</div>'
+                    f'<span class="{badge_class}">{html.escape(loc)}</span>'
                     f"</div>",
                     unsafe_allow_html=True,
                 )
@@ -421,12 +463,8 @@ else:
                 if proj.get("latest_news"):
                     st.info(proj["latest_news"])
 
-                milestones = []
                 if USE_SUPABASE:
-                    try:
-                        milestones = get_milestones_for_company(proj["id"])
-                    except Exception:
-                        milestones = proj.get("milestones", [])
+                    milestones = milestones_by_company.get(proj["id"], [])
                 else:
                     milestones = proj.get("milestones", [])
 
@@ -451,12 +489,6 @@ st.divider()
 st.header("PMP Job Listing Assistant")
 st.caption("Factory jobs across Kulim • Batu Kawan • Bayan Lepas")
 
-if USE_SUPABASE:
-    try:
-        from assistants.job_assistant import get_preview, filter_jobs, CATEGORIES, ZONES, LAST_UPDATED
-    except Exception:
-        pass
-
 if not st.session_state.jobs_unlocked:
     st.markdown(
         f"""
@@ -474,7 +506,7 @@ if not st.session_state.jobs_unlocked:
 
     if USE_SUPABASE:
         try:
-            preview = get_preview(unlocked=False)
+            preview = load_job_preview()
             st.subheader("Job Preview by Zone")
             for zone in ZONES:
                 zone_companies = preview.get("by_zone", {}).get(zone, [])
@@ -485,8 +517,21 @@ if not st.session_state.jobs_unlocked:
         except Exception:
             st.info("Job data will appear once scrapers run (coming in CI/CD pipeline).")
 
+elif not USE_SUPABASE:
+    st.info("Job listings need the database, and it is not available now.")
+
 else:
     # ===== UNLOCKED - Full Job Assistant =====
+    result = None
+
+    def search_jobs(**filters):
+        try:
+            return filter_jobs(unlocked=True, **filters)
+        except Exception as e:
+            print(f"Job search error: {e}")
+            st.error("Cannot load jobs now. Please try again later.")
+            return None
+
     job_col1, job_col2 = st.columns([3, 1])
 
     with job_col1:
@@ -501,25 +546,25 @@ else:
                 sel_zone = st.selectbox("Zone", ZONES, key="job_zone")
             with col_c:
                 try:
-                    cats = get_distinct_categories()
+                    cats = get_distinct_categories() or CATEGORIES
                 except Exception:
                     cats = CATEGORIES
                 sel_category = st.selectbox("Category", cats, key="job_cat")
             if st.button("Search Jobs", key="job_search_zone"):
-                result = filter_jobs(zone=sel_zone, category=sel_category, unlocked=True)
+                result = search_jobs(zone=sel_zone, category=sel_category)
         elif job_search_mode == "Company":
             all_names = [c["name"] for c in all_companies]
             sel_company = st.selectbox("Company", all_names, key="job_company_select")
             if st.button("Search Jobs", key="job_search_company"):
-                result = filter_jobs(company=sel_company, unlocked=True)
+                result = search_jobs(company=sel_company)
         else:
             if st.button("Show All Active Jobs", key="job_search_all"):
-                result = filter_jobs(unlocked=True)
+                result = search_jobs()
 
     with job_col2:
         st.success("Job links active!")
 
-    if "result" in locals() and isinstance(result, dict):
+    if result:
         if result.get("unlocked"):
             st.markdown(f"**{result['count']} jobs found** — {result.get('filter', 'All')}")
             if result.get("has_stale"):
@@ -545,7 +590,7 @@ else:
             else:
                 st.info("No active jobs match this filter — try a different category or zone.")
 
-        st.caption(f"Last updated: {result.get('last_updated', LAST_UPDATED)} | To report dead links reply /report")
+        st.caption(f"Last updated: {result['last_updated']} | To report dead links reply /report")
 
 st.divider()
 st.header("Risk Register")
@@ -561,6 +606,6 @@ st.dataframe(risk_df, hide_index=True, use_container_width=True)
 
 st.divider()
 st.caption(
-    "Greenfield PMO Tracker v1.1.2 | DMAIC Verified | "
-    "Kulim • Batu Kawan • Bayan Lepas | 2026"
+    f"Greenfield PMO Tracker v{VERSION} | DMAIC Verified | "
+    f"Kulim • Batu Kawan • Bayan Lepas | {datetime.now(MYT).year}"
 )
