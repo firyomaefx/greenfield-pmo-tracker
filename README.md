@@ -16,7 +16,7 @@ The tracker is free to use. It updates itself once per day.
 
 ## Free and Premium
 
-Nobody pays. A short survey unlocks Premium in your browser.
+Nobody pays. A short survey and a LinkedIn follow unlock Premium in your browser.
 
 | Part | Free | Premium |
 | --- | --- | --- |
