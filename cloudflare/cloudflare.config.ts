@@ -7,6 +7,9 @@ export default defineConfig(({ mode }) => ({
 		compatibilityDate: "2026-12-17",
 		entrypoint,
 		cache: { enabled: true },
+		domains: ["greenfield.duitpoket.fun"],
+		// The first address stays active, so older links still work.
+		workersDev: true,
 		observability: {
 			enabled: true,
 			logs: { enabled: true },

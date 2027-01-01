@@ -3,7 +3,7 @@
 A public page for new factories, project progress and open jobs in Kulim, Batu Kawan and Bayan Lepas.
 It updates itself once per day at 06:00 Malaysia time.
 
-Live page: https://greenfieldtracker.ipo-hunter.workers.dev
+Live page: https://greenfield.duitpoket.fun
 
 ## How it works
 
@@ -47,4 +47,4 @@ UPDATE updates SET hidden = 1 WHERE url = '<article address>';
 - Employer feeds are public but not documented, so they can change or refuse automated reading.
 - Most adverts state only "Penang". The page then shows "Penang, site not stated".
 - Google Jobs has no official API. The page has buttons that open a Google jobs search.
-- Some networks block `workers.dev` addresses. A custom domain prevents this.
+- Some networks block `workers.dev` addresses, so share the address above.
