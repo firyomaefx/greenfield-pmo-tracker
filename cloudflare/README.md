@@ -53,7 +53,7 @@ UPDATE updates SET hidden = 1 WHERE url = '<article address>';
 
 - A first visit is Free. A valid survey turns on Premium in that browser only (`localStorage`, key `greenfieldPremium`).
 - This gate only selects the view. The snapshot is public, so the gate does not protect data.
-- The paid button does nothing yet. Add Stripe later in `startCheckout()` in `web/unlock.ts`.
+- Nobody pays. The survey is the only way to unlock Premium.
 - The page cannot check a LinkedIn follow. Compare the saved profile address with your followers.
 
 ### Leads (personal data)

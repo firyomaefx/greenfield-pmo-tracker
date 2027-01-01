@@ -6,10 +6,6 @@ const PROFILE = "https://www.linkedin.com/in/firdausdaud-mfg";
 /** A local flag only. It selects the view and protects nothing: the data is public. See public/theme.js. */
 export const isPremium = (): boolean => document.documentElement.dataset["tier"] === "premium";
 
-function startCheckout(): void {
-	// Later: Stripe Checkout subscription, currency MYR, RM 0.99 per month. Do not add the Stripe SDK, keys, price id, or webhook now.
-}
-
 const find = <T extends HTMLElement>(selector: string): T => {
 	const element = document.querySelector<T>(selector);
 	if (!element) {
@@ -124,9 +120,4 @@ export function setupUnlock(onUnlock: () => void): void {
 		find("#unlock-done h2").focus();
 		onUnlock();
 	}
-
-	find("#pay").addEventListener("click", () => {
-		find("#pay-note").textContent = "Paid checkout is not open yet. Stripe will be added later.";
-		startCheckout();
-	});
 }
